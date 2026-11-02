@@ -50,3 +50,6 @@ next-env.d.ts
 
 # python bytecode
 __pycache__/
+
+# local AI models (background removal), downloaded on first use
+/.cache/

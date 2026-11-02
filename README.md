@@ -22,6 +22,7 @@ A self-hosted web app for keeping track of everything you own, what you're selli
 - **Barcode scanning** with the phone camera. Lookups use [UPCitemdb](https://www.upcitemdb.com/) for the name, description, MSRP and images. If a barcode isn't there, the app falls back to a Claude web search.
 - **Snap a photo and identify:** Claude recognizes the product, then searches the web for its MSRP, typical used price, and product images.
 - **Photos** from the camera, from a file, or from the web. Web images are downloaded and stored locally, and the app only offers image links it has checked will load.
+- **Professional photos:** tap ✨ on a photo to make a clean product shot. **Remove background** cuts your exact photo out and puts it on a white or grey backdrop. It runs on your computer with [BiRefNet](https://huggingface.co/onnx-community/BiRefNet_lite-ONNX), so nothing is redrawn. **AI studio photo** (with a Gemini API key) redraws it with studio lighting on a white, grey or lifestyle backdrop; it looks more polished, but small details like printed text can change. Either way, the original photo is kept.
 - **Value estimates:** one tap asks Claude to check recent sold listings and estimate what an item would sell for today, with a price range and sources.
 - **Stats:**
   - total estimated value, value listed for sale, and cost basis;
@@ -114,12 +115,13 @@ The database (`data/inventory.db`) and uploaded photos (`data/uploads/`) are cre
 | Variable | Purpose |
 |---|---|
 | `ANTHROPIC_API_KEY` | Enables photo identification, the barcode fallback, value estimates and chat |
-| `GEMINI_API_KEY` | Optional. Enables "Try it on" images of you wearing an outfit; Claude can't generate images, so [Gemini](https://aistudio.google.com/apikey) draws them. Outfit suggestions work without it. |
+| `GEMINI_API_KEY` | Optional. Enables "Try it on" images of you wearing an outfit, and AI studio photos; Claude can't generate images, so [Gemini](https://aistudio.google.com/apikey) draws them. Outfit suggestions and "Remove background" work without it. |
 | `GEMINI_IMAGE_MODEL` | Optional. The Gemini image model, `gemini-3.1-flash-image` by default |
 | `DATABASE_URL` | Defaults to `file:./data/inventory.db`. Use `libsql://…` for Turso. |
 | `DATABASE_AUTH_TOKEN` | Only needed for a remote libSQL database or Turso |
 | `UPLOAD_DIR` | Where photos are stored. Defaults to `./data/uploads`. |
 | `APP_PASSWORD` | If set, every page and API route requires signing in |
+| `MODEL_CACHE_DIR` | Where the background-removal model (about 225 MB, downloaded on first use) is kept. Defaults to `./.cache/models`. |
 
 ## Using it on your phone
 
@@ -153,8 +155,9 @@ Each item counts at its **estimated value**, falling back to its **MSRP** and th
 | `lib/ai/identify.ts` | Product identification and value estimates (Claude with web search) |
 | `lib/ai/assistant.ts` | The chat assistant: inventory tools, photos, edit proposals, purchase checks and web search |
 | `lib/ai/buy-check.ts`, `lib/ai/konmari.ts` | The "Before you buy" check and the KonMari guidance it uses |
-| `lib/ai/outfits.ts`, `lib/ai/gemini.ts` | Outfit pairings (Claude) and try-on images (Gemini) |
+| `lib/ai/outfits.ts`, `lib/ai/gemini.ts` | Outfit pairings (Claude), and try-on images and AI studio photos (Gemini) |
 | `lib/images.ts` | Checks that suggested image URLs actually load |
+| `lib/cutout.ts` | "Remove background": local cutout onto a plain backdrop |
 | `proxy.ts` | The optional password gate |
 
 ## Screenshot credits

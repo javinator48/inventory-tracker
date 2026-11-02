@@ -26,7 +26,7 @@ const LIMITS: Record<string, Limit> = {
 /** Which POST endpoints count against which limit. */
 export function limitFor(method: string, pathname: string): keyof typeof LIMITS | null {
   if (method !== "POST") return null;
-  if (pathname === "/api/outfits/try-on") return "tryOn";
+  if (pathname === "/api/outfits/try-on" || /^\/api\/items\/\d+\/images\/enhance$/.test(pathname)) return "tryOn";
   if (
     pathname === "/api/chat" ||
     pathname === "/api/identify" ||

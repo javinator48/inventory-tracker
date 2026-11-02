@@ -1,6 +1,6 @@
 import "server-only";
 
-// Try-on images come from Google Gemini's image model, since Claude reads images but
+// Try-on images and enhanced product photos come from Google Gemini's image model, since Claude reads images but
 // doesn't generate them. Uses the Interactions REST API directly (no SDK dependency).
 
 const API_URL = process.env.GEMINI_API_URL ?? "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -12,7 +12,7 @@ export function geminiConfigured() {
 
 export class GeminiNotConfiguredError extends Error {
   constructor() {
-    super("Try-on images need GEMINI_API_KEY in .env.local");
+    super("Try-on and photo enhancement need GEMINI_API_KEY in .env.local");
   }
 }
 
@@ -47,9 +47,6 @@ export async function renderTryOn(opts: {
   extra: string[];
   outfit: string;
 }): Promise<{ data: Buffer; contentType: string }> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new GeminiNotConfiguredError();
-
   const pieces = [
     ...opts.garments.map((g, i) => `Image ${i + 2}: ${g.label}`),
     ...opts.extra.map((e) => `No photo: ${e}`),
@@ -60,11 +57,49 @@ Keep their face, hair, skin tone, body shape and pose recognisably the same. Rep
 Outfit: ${opts.outfit}
 ${pieces}`;
 
-  const input = [
-    { type: "text", text: prompt },
-    { type: "image", mime_type: opts.person.contentType, data: opts.person.data.toString("base64") },
-    ...opts.garments.map((g) => ({ type: "image", mime_type: g.contentType, data: g.data.toString("base64") })),
-  ];
+  return generateImage(
+    [
+      { type: "text", text: prompt },
+      { type: "image", mime_type: opts.person.contentType, data: opts.person.data.toString("base64") },
+      ...opts.garments.map((g) => ({ type: "image", mime_type: g.contentType, data: g.data.toString("base64") })),
+    ],
+    "3:4",
+  );
+}
+
+export const PHOTO_BACKDROPS = {
+  white: "a seamless pure white studio backdrop, like an e-commerce product listing",
+  grey: "a seamless soft light-grey studio backdrop with a gentle gradient",
+  lifestyle: "a tasteful, softly blurred lifestyle setting that suits the product (for example a clean wooden tabletop or a minimal shelf), with shallow depth of field",
+} as const;
+
+export type PhotoBackdrop = keyof typeof PHOTO_BACKDROPS;
+
+/**
+ * Turns an everyday photo of a product into a professional-looking product shot:
+ * the product is cut out of its surroundings and placed on a clean backdrop with studio lighting.
+ */
+export async function enhanceProductPhoto(opts: {
+  image: InputImage;
+  productName: string;
+  backdrop: PhotoBackdrop;
+}): Promise<{ data: Buffer; contentType: string }> {
+  const prompt = `Professional product photo. The image shows: ${opts.productName}.
+Cut the product out of its current surroundings and place it on ${PHOTO_BACKDROPS[opts.backdrop]}.
+Keep the product itself exactly as it is: the same shape, proportions, colours, materials, markings, logos, text, wear and any damage. Don't redesign, clean up or "improve" the product, and don't add or remove parts. Only change the background, the lighting and the framing.
+Use soft, even studio lighting with a subtle natural shadow under the product. Center the whole product with a little space around it, and don't crop any of it off. Remove hands, clutter and other objects. Don't add text, watermarks or props that could be mistaken for part of the item.`;
+  return generateImage(
+    [
+      { type: "text", text: prompt },
+      { type: "image", mime_type: opts.image.contentType, data: opts.image.data.toString("base64") },
+    ],
+    "1:1",
+  );
+}
+
+async function generateImage(input: unknown[], aspectRatio: string): Promise<{ data: Buffer; contentType: string }> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new GeminiNotConfiguredError();
 
   const res = await fetch(API_URL, {
     method: "POST",
@@ -72,7 +107,7 @@ ${pieces}`;
     body: JSON.stringify({
       model: MODEL,
       input,
-      response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: "3:4", image_size: "1K" },
+      response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: aspectRatio, image_size: "1K" },
     }),
     signal: AbortSignal.timeout(120_000),
   });

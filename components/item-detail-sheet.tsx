@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeDollarSign, Camera, Check, HeartOff, ImagePlus, Pencil, RefreshCw, Star, Tag, Trash2, Undo2 } from "lucide-react";
+import { BadgeDollarSign, Camera, Check, HeartOff, ImagePlus, Pencil, RefreshCw, Sparkles, Star, Tag, Trash2, Undo2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ItemWithImages } from "@/db/schema";
 import { api, jsonBody, money, resizeImage, signedMoney } from "@/lib/client";
@@ -36,6 +36,7 @@ export function ItemDetailSheet({
   const [error, setError] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<ValueEstimate | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
+  const [enhanceOpen, setEnhanceOpen] = useState(false);
   const [askingPrice, setAskingPrice] = useState("");
   const [sale, setSale] = useState({ quantity: "", price: "", date: "", platform: "" });
   const [bought, setBought] = useState({ price: "", date: "" });
@@ -127,6 +128,18 @@ export function ItemDetailSheet({
       setImageIndex(Math.max(0, saved.images.findIndex((img) => img.id === added.id)));
     });
 
+  const enhancePhoto = (imageId: number, method: "cutout" | "studio", backdrop: "white" | "grey" | "lifestyle") =>
+    run(`enhance:${method}`, async () => {
+      const added = await api<{ id: number }>(
+        `/api/items/${item.id}/images/enhance`,
+        jsonBody({ imageId, method, backdrop }),
+      );
+      const saved = await api<ItemWithImages>(`/api/items/${item.id}`);
+      onChanged(saved);
+      setEnhanceOpen(false);
+      setImageIndex(Math.max(0, saved.images.findIndex((img) => img.id === added.id)));
+    });
+
   const onPhotoPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -167,6 +180,12 @@ export function ItemDetailSheet({
             <Spinner className="size-6 text-white" />
           </div>
         )}
+        {busy?.startsWith("enhance:") && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 text-sm text-white">
+            <Spinner className="size-6 text-white" />
+            {busy === "enhance:cutout" ? "Removing the background…" : "Making it look professional…"}
+          </div>
+        )}
       </div>
       {item.images.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -203,6 +222,16 @@ export function ItemDetailSheet({
           </button>
           {image && (
             <div className="ml-auto flex gap-1">
+              <Button
+                size="sm"
+                variant={enhanceOpen ? "secondary" : "ghost"}
+                aria-label="Make this photo look professional"
+                title="Make it look professional"
+                disabled={busy?.startsWith("enhance:")}
+                onClick={() => setEnhanceOpen((open) => !open)}
+              >
+                <Sparkles size={16} />
+              </Button>
               {!image.isPrimary && (
                 <Button
                   size="sm"
@@ -235,6 +264,52 @@ export function ItemDetailSheet({
               </Button>
             </div>
           )}
+        </div>
+      )}
+      {image && enhanceOpen && (
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3 text-sm">
+          {(
+            [
+              {
+                method: "cutout",
+                title: "Remove background",
+                note: "Your exact photo, cut out and placed on a plain backdrop. Best for listings.",
+                backdrops: [
+                  ["white", "White"],
+                  ["grey", "Grey"],
+                ],
+              },
+              {
+                method: "studio",
+                title: "AI studio photo",
+                note: "Gemini redraws it with studio lighting. Looks polished, but small details like text can change.",
+                backdrops: [
+                  ["white", "White"],
+                  ["grey", "Grey"],
+                  ["lifestyle", "Lifestyle"],
+                ],
+              },
+            ] as const
+          ).map((option) => (
+            <div key={option.method} className="flex flex-col gap-1.5">
+              <p className="font-medium">{option.title}</p>
+              <p className="text-muted">{option.note}</p>
+              <div className="flex flex-wrap gap-2">
+                {option.backdrops.map(([backdrop, label]) => (
+                  <Button
+                    key={backdrop}
+                    size="sm"
+                    variant="primary"
+                    disabled={busy?.startsWith("enhance:")}
+                    onClick={() => enhancePhoto(image.id, option.method, backdrop)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <p className="text-xs text-muted">Either way, a new copy is added and your original photo stays.</p>
         </div>
       )}
     </div>
