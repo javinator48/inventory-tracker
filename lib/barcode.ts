@@ -69,6 +69,7 @@ export async function lookupUpcItemDb(upc: string): Promise<BarcodeLookupResult>
       brand: item.brand || null,
       model: item.model || null,
       category: item.category?.split(">").pop()?.trim() || null,
+      subcategory: null,
       description: item.description || null,
       upc: item.upc || item.ean || upc,
       msrp,

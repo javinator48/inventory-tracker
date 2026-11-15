@@ -12,11 +12,21 @@ export function signedMoney(n: number) {
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${money(Math.abs(n), { whole: true })}`;
 }
 
+/** A failed API call; `message` is the server's error, safe to show. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? `Request failed (${res.status})`);
+    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

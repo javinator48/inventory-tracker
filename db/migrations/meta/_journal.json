@@ -29,6 +29,34 @@
       "when": 1790580818129,
       "tag": "0003_outfits",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793591703388,
+      "tag": "0004_subcategory",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1793601206102,
+      "tag": "0005_joy_journal",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793602109961,
+      "tag": "0006_listings",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1794736122441,
+      "tag": "0007_let_go",
+      "breakpoints": true
     }
   ]
 }

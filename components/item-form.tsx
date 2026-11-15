@@ -9,6 +9,7 @@ const FIELDS = [
   "brand",
   "model",
   "category",
+  "subcategory",
   "condition",
   "quantity",
   "location",
@@ -20,12 +21,31 @@ const FIELDS = [
   "soldPrice",
   "soldDate",
   "soldPlatform",
+  "letGoDate",
+  "letGoMethod",
   "upc",
   "description",
   "notes",
 ] as const;
 
 export type ItemFormValues = Record<(typeof FIELDS)[number], string>;
+
+/** Each category in use, with the subcategories used under it (both sorted). */
+export type Taxonomy = Record<string, string[]>;
+
+export function buildTaxonomy(items: { category: string | null; subcategory: string | null }[]): Taxonomy {
+  const tree = new Map<string, Set<string>>();
+  for (const i of items) {
+    const category = i.category?.trim();
+    if (!category) continue;
+    const subs = tree.get(category) ?? new Set<string>();
+    if (i.subcategory?.trim()) subs.add(i.subcategory.trim());
+    tree.set(category, subs);
+  }
+  return Object.fromEntries(
+    [...tree].sort(([a], [b]) => a.localeCompare(b)).map(([c, subs]) => [c, [...subs].sort((a, b) => a.localeCompare(b))]),
+  );
+}
 
 export const CONDITIONS = ["New", "Like new", "Good", "Fair", "Poor"];
 
@@ -52,6 +72,7 @@ export function valuesFromProduct(p: ProductInfo, base = emptyValues()): ItemFor
     brand: str(p.brand) || base.brand,
     model: str(p.model) || base.model,
     category: str(p.category) || base.category,
+    subcategory: str(p.subcategory) || base.subcategory,
     description: str(p.description) || base.description,
     upc: str(p.upc) || base.upc,
     msrp: str(p.msrp) || base.msrp,
@@ -71,13 +92,18 @@ export function ItemForm({
   values,
   onChange,
   status,
-  categories,
+  taxonomy,
 }: {
   values: ItemFormValues;
   onChange: (v: ItemFormValues) => void;
   status: Item["status"];
-  categories: string[];
+  taxonomy: Taxonomy;
 }) {
+  // Suggest the subcategories already used in the chosen category (or all of them if it's new).
+  const categoryKey = Object.keys(taxonomy).find((c) => c.toLowerCase() === values.category.trim().toLowerCase());
+  const subcategoryOptions = categoryKey
+    ? taxonomy[categoryKey]
+    : [...new Set(Object.values(taxonomy).flat())].sort((a, b) => a.localeCompare(b));
   const bind = (f: keyof ItemFormValues) => ({
     value: values[f],
     onChange: (e: { target: { value: string } }) => onChange({ ...values, [f]: e.target.value }),
@@ -100,7 +126,15 @@ export function ItemForm({
       <Field label="Category">
         <Input {...bind("category")} list="category-options" placeholder="Electronics" />
         <datalist id="category-options">
-          {categories.map((c) => (
+          {Object.keys(taxonomy).map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+      </Field>
+      <Field label="Subcategory">
+        <Input {...bind("subcategory")} list="subcategory-options" placeholder="Watches" />
+        <datalist id="subcategory-options">
+          {subcategoryOptions.map((c) => (
             <option key={c} value={c} />
           ))}
         </datalist>
@@ -149,6 +183,17 @@ export function ItemForm({
           </Field>
           <Field label="Sold on" className="col-span-2">
             <Input {...bind("soldPlatform")} placeholder="eBay, Facebook Marketplace…" />
+          </Field>
+        </>
+      )}
+
+      {status === "let_go" && (
+        <>
+          <Field label="Let go on">
+            <Input {...bind("letGoDate")} type="date" />
+          </Field>
+          <Field label="How">
+            <Input {...bind("letGoMethod")} placeholder="Donated, gave away…" />
           </Field>
         </>
       )}

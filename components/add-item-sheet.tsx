@@ -6,7 +6,7 @@ import type { ItemStatus, ItemWithImages } from "@/db/schema";
 import { api, jsonBody, resizeImage } from "@/lib/client";
 import type { ProductInfo } from "@/lib/types";
 import { BarcodeScanner } from "./barcode-scanner";
-import { emptyValues, ItemForm, toPayload, valuesFromProduct, type ItemFormValues } from "./item-form";
+import { emptyValues, ItemForm, toPayload, valuesFromProduct, type ItemFormValues, type Taxonomy } from "./item-form";
 import { Button, cn, ErrorNote, Sheet, Spinner } from "./ui";
 
 type Step = "choose" | "scan" | "looking" | "review";
@@ -16,17 +16,17 @@ export function AddItemSheet({
   onClose,
   onSaved,
   defaultStatus,
-  categories,
+  taxonomy,
 }: {
   onClose: () => void;
   onSaved: (item: ItemWithImages) => void;
   defaultStatus: ItemStatus;
-  categories: string[];
+  taxonomy: Taxonomy;
 }) {
   const [step, setStep] = useState<Step>("choose");
   const [lookingLabel, setLookingLabel] = useState("");
   const [values, setValues] = useState<ItemFormValues>(emptyValues);
-  const [status, setStatus] = useState<ItemStatus>(defaultStatus === "sold" ? "owned" : defaultStatus);
+  const [status, setStatus] = useState<ItemStatus>(defaultStatus === "sold" || defaultStatus === "let_go" ? "owned" : defaultStatus);
   const [photo, setPhoto] = useState<File | null>(null);
   const [product, setProduct] = useState<ProductInfo | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -274,7 +274,7 @@ export function AddItemSheet({
             ))}
           </div>
 
-          <ItemForm values={values} onChange={setValues} status={status} categories={categories} />
+          <ItemForm values={values} onChange={setValues} status={status} taxonomy={taxonomy} />
         </div>
       )}
     </Sheet>

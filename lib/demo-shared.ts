@@ -31,9 +31,11 @@ export function limitFor(method: string, pathname: string): keyof typeof LIMITS 
     pathname === "/api/chat" ||
     pathname === "/api/identify" ||
     pathname === "/api/buy-check" ||
+    pathname === "/api/size" ||
     pathname === "/api/outfits" ||
     pathname === "/api/lookup/barcode" ||
-    /^\/api\/items\/\d+\/reprice$/.test(pathname)
+    /^\/api\/items\/\d+\/reprice$/.test(pathname) ||
+    /^\/api\/items\/\d+\/listings$/.test(pathname)
   ) {
     return "ai";
   }

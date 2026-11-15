@@ -352,6 +352,7 @@ const FIELD_LABELS: Record<string, string> = {
   brand: "Brand",
   model: "Model",
   category: "Category",
+  subcategory: "Subcategory",
   description: "Description",
   upc: "UPC",
   condition: "Condition",
@@ -367,11 +368,13 @@ const FIELD_LABELS: Record<string, string> = {
   soldPrice: "Sold price",
   soldDate: "Sold date",
   soldPlatform: "Sold on",
+  letGoDate: "Let go on",
+  letGoMethod: "Let go how",
   joy: "Sparks joy?",
   considerUntil: "Wait until",
 };
 const MONEY_FIELDS = new Set(["purchasePrice", "msrp", "estimatedValue", "askingPrice", "soldPrice"]);
-const STATUS_LABELS: Record<string, string> = { owned: "Owned", for_sale: "For sale", sold: "Sold", considering: "Wishlist" };
+const STATUS_LABELS: Record<string, string> = { owned: "Owned", for_sale: "For sale", sold: "Sold", considering: "Wishlist", let_go: "Let go" };
 const JOY_LABELS: Record<string, string> = { sparks: "✨ Sparks joy", neutral: "Neutral", no: "Doesn't" };
 
 function formatValue(field: string, value: string | number | null) {

@@ -15,9 +15,12 @@ A self-hosted web app for keeping track of everything you own, what you're selli
 
 ## Features
 
-- **Owned, For sale, Sold and Wishlist tabs**, with search and a category filter. Move an item from Owned to For sale to Sold, recording its asking price and then its sale price, date and platform. Sell some units of an item and keep the rest.
+- **Owned, For sale, Sold and Wishlist tabs**, with search and a category filter. Pick a category to filter deeper by subcategory, e.g. Collectibles → Watches or Fountain pens. Move an item from Owned to For sale to Sold, recording its asking price and then its sale price, date and platform. Sell some units of an item and keep the rest.
 - **Before you buy:** check a possible purchase against everything you own, using ideas from Marie Kondo's KonMari method. See the [example below](#before-you-buy-an-example).
 - **Try it on:** add photos or names of clothes you're thinking of buying. Claude pairs them with clothes you own, points out near-duplicates, and (with a Gemini API key) shows an image of you wearing each outfit, made from a saved photo of you. The chat assistant does the same when you attach photos.
+- **My sizes:** save your body measurements once (in or cm). When you check clothes or shoes in **Before you buy** (paste the product link) or ask the assistant, Claude reads the seller's size chart and picks the size that fits you, with your measurements next to the chart's. Measurements stay in your database and are only sent to Claude for a size check.
+- **Sell it everywhere:** tap **Sell this** on an item. Claude checks what it has recently sold for, picks a price, and writes a listing for eBay, Facebook Marketplace and Depop from your photos and details. With eBay connected (see [Selling on eBay](#selling-on-ebay)), **Post to eBay** puts it live in about a minute: it uploads the photos, picks the category, and fills in the item specifics and condition. Facebook Marketplace and Depop don't let apps post for you, so the app gets each listing ready to paste: copy buttons, **Save photos**, and a link to the platform's create-listing page. When it sells anywhere, **Mark sold** ends the eBay listing (or lowers its quantity) and reminds you to take down the others. Sales on eBay are spotted automatically.
+- **Joy journal:** a dated log on each item of the moments it brought you joy and what you love or dislike about it, filterable by kind. The assistant can write entries for you, and the "Before you buy" check reads them.
 - **Does it spark joy?** Rate what you own as sparking joy, neutral, or not. The ratings feed the "Before you buy" check, and the Stats tab lists items you might let go.
 - **Barcode scanning** with the phone camera. Lookups use [UPCitemdb](https://www.upcitemdb.com/) for the name, description, MSRP and images. If a barcode isn't there, the app falls back to a Claude web search.
 - **Snap a photo and identify:** Claude recognizes the product, then searches the web for its MSRP, typical used price, and product images.
@@ -121,7 +124,21 @@ The database (`data/inventory.db`) and uploaded photos (`data/uploads/`) are cre
 | `DATABASE_AUTH_TOKEN` | Only needed for a remote libSQL database or Turso |
 | `UPLOAD_DIR` | Where photos are stored. Defaults to `./data/uploads`. |
 | `APP_PASSWORD` | If set, every page and API route requires signing in |
+| `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RU_NAME` | Optional. Your eBay developer keys, for posting listings to eBay. See [Selling on eBay](#selling-on-ebay). |
+| `EBAY_ENVIRONMENT` | Optional. `sandbox` to try it against eBay's sandbox; production by default |
 | `MODEL_CACHE_DIR` | Where the background-removal model (about 225 MB, downloaded on first use) is kept. Defaults to `./.cache/models`. |
+
+### Selling on eBay
+
+eBay posting uses eBay's official Sell APIs with your own free developer keys. You set it up once:
+
+1. Sign up at [developer.ebay.com](https://developer.ebay.com/) with your eBay account and create a **Production** keyset (the App ID is `EBAY_CLIENT_ID`, the Cert ID is `EBAY_CLIENT_SECRET`). eBay asks how you handle marketplace account deletion notifications; this app only stores your own listings, so you can choose the exemption.
+2. Under **User Tokens → Get a Token from eBay via Your Application**, add a redirect URL (RuName). Set its **auth accepted URL** to `https://<your-app-address>/api/ebay/callback`, e.g. your Tailscale address. The RuName itself (it looks like `Your_Name-YourApp-PRD-abc123-defgh`) is `EBAY_RU_NAME`.
+3. Put the three values in `.env.local` and restart the app.
+4. In eBay Seller Hub, make sure you have a shipping, payment and return **business policy**. Every listing uses them.
+5. Open any item → **Sell this** → eBay → **Connect eBay**, agree on eBay's page, then pick your ZIP code and policies.
+
+The app gets access to your eBay listings and selling policies, nothing else. The tokens are kept in your database, and **Disconnect eBay** removes them.
 
 ## Using it on your phone
 

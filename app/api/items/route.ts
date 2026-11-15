@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
     status: (status as ItemStatus) || undefined,
     query: params.get("q") || undefined,
     category: params.get("category") || undefined,
+    subcategory: params.get("subcategory") || undefined,
   });
   return Response.json(items);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Package, Plus, Search, Shirt } from "lucide-react";
+import { Heart, Package, Plus, Ruler, Search, Shirt } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ItemStatus, ItemWithImages } from "@/db/schema";
 import { api, money } from "@/lib/client";
@@ -9,6 +9,8 @@ import { AddItemSheet } from "./add-item-sheet";
 import { BuyCheckSheet } from "./buy-check-sheet";
 import { ChatDock } from "./chat-dock";
 import { ItemDetailSheet } from "./item-detail-sheet";
+import { MeasurementsSheet } from "./measurements-sheet";
+import { buildTaxonomy } from "./item-form";
 import { daysUntil, waitLabel } from "./mindful";
 import { OutfitSheet } from "./outfit-sheet";
 import { StatsView } from "./stats-view";
@@ -16,11 +18,15 @@ import { cn, StatusBadge } from "./ui";
 
 type Tab = ItemStatus | "stats";
 
+/** Chip key for items in the chosen category that have no subcategory. */
+const OTHER = "\u0000other";
+
 const TABS: { id: Tab; label: string }[] = [
   { id: "owned", label: "Owned" },
   { id: "for_sale", label: "For sale" },
   { id: "sold", label: "Sold" },
   { id: "considering", label: "Wishlist" },
+  { id: "let_go", label: "Let go" },
   { id: "stats", label: "Stats" },
 ];
 
@@ -30,39 +36,78 @@ export function InventoryApp() {
   const [stats, setStats] = useState<InventoryStats | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
+  /** Within the chosen category: a subcategory name, OTHER for items without one, or "" for all. */
+  const [subcategory, setSubcategory] = useState("");
   const [adding, setAdding] = useState(false);
   const [checkingPurchase, setCheckingPurchase] = useState(false);
   const [tryingOn, setTryingOn] = useState(false);
+  const [editingSizes, setEditingSizes] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** Back from eBay's sign-in page (/api/ebay/callback): which item to reopen, and how it went. */
+  const [ebayReturn, setEbayReturn] = useState<{ itemId: number | null; result: string } | null>(null);
 
   useEffect(() => {
     Promise.all([api<ItemWithImages[]>("/api/items"), api<InventoryStats>("/api/stats")])
       .then(([all, s]) => {
         setItems(all);
         setStats(s);
+        const params = new URLSearchParams(window.location.search);
+        const result = params.get("ebay");
+        if (result) {
+          const itemId = Number(params.get("item")) || null;
+          setEbayReturn({ itemId, result });
+          if (itemId && all.some((i) => i.id === itemId)) setSelectedId(itemId);
+          window.history.replaceState(null, "", window.location.pathname);
+        }
       })
       .catch((err: Error) => setLoadError(err.message || "Couldn't load your inventory"));
   }, []);
 
-  const categories = useMemo(
-    () => [...new Set((items ?? []).map((i) => i.category?.trim()).filter((c): c is string => Boolean(c)))].sort(),
-    [items],
-  );
+  const taxonomy = useMemo(() => buildTaxonomy(items ?? []), [items]);
+  const categories = Object.keys(taxonomy);
+
+  // Items in this tab and category, before the subcategory and search filters (for the chip counts).
+  const inCategory = useMemo(() => {
+    if (!items || tab === "stats") return [];
+    return items.filter((i) => i.status === tab && (!category || i.category?.trim() === category));
+  }, [items, tab, category]);
+
+  const subcategoryChips = useMemo(() => {
+    if (!category) return [];
+    const counts = new Map<string, number>();
+    for (const i of inCategory) {
+      const key = i.subcategory?.trim() || OTHER;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    // Biggest groups first, so the useful chips are visible without scrolling.
+    const named = (taxonomy[category] ?? [])
+      .filter((s) => counts.has(s))
+      .map((s) => ({ key: s, label: s, count: counts.get(s)! }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    // "Other" only makes sense next to at least one real subcategory.
+    if (named.length && counts.has(OTHER)) named.push({ key: OTHER, label: "Other", count: counts.get(OTHER)! });
+    return named;
+  }, [inCategory, taxonomy, category]);
+
+  // A chip chosen on another tab may not exist here; then show the whole category.
+  const activeSubcategory = subcategoryChips.some((c) => c.key === subcategory) ? subcategory : "";
 
   const visible = useMemo(() => {
-    if (!items || tab === "stats") return [];
-    const q = query.trim().toLowerCase();
-    return items.filter(
-      (i) =>
-        i.status === tab &&
-        (!category || i.category === category) &&
-        (!q || [i.name, i.brand, i.model, i.category, i.location, i.notes, i.upc].some((f) => f?.toLowerCase().includes(q))),
-    );
-  }, [items, tab, query, category]);
+    // Every word must appear somewhere, so "seiko green" finds the Seiko Presage "Mojito" (Green).
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return inCategory.filter((i) => {
+      if (activeSubcategory && (i.subcategory?.trim() || OTHER) !== activeSubcategory) return false;
+      const text = [i.name, i.brand, i.model, i.category, i.subcategory, i.description, i.location, i.notes, i.upc]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  }, [inCategory, query, activeSubcategory]);
 
   const counts = useMemo(() => {
-    const c = { owned: 0, for_sale: 0, sold: 0, considering: 0 };
+    const c = { owned: 0, for_sale: 0, sold: 0, considering: 0, let_go: 0 };
     for (const i of items ?? []) c[i.status]++;
     return c;
   }, [items]);
@@ -110,6 +155,15 @@ export function InventoryApp() {
         >
           <Shirt size={16} className="text-accent" /> Try it on
         </button>
+        <button
+          onClick={() => setEditingSizes(true)}
+          className="flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface-2 text-sm font-medium hover:bg-border sm:w-auto sm:px-4"
+          aria-label="My sizes"
+          title="My sizes"
+        >
+          <Ruler size={16} className="text-accent" />
+          <span className="hidden sm:inline">Sizes</span>
+        </button>
       </div>
 
       <nav className="sticky top-0 z-30 -mx-4 bg-background/90 px-4 py-2 backdrop-blur" aria-label="Inventory sections">
@@ -120,18 +174,26 @@ export function InventoryApp() {
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
               className={cn(
-                "flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl py-2 text-[13px] font-medium transition-colors sm:gap-1.5 sm:text-sm",
+                "flex min-w-0 flex-auto items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 py-2 text-[13px] font-medium transition-colors sm:gap-1.5 sm:text-sm",
                 tab === t.id ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
               )}
             >
               {t.label}
-              {t.id !== "stats" && items && <span className="tabular text-xs text-muted">{counts[t.id]}</span>}
+              {/* Six tabs don't fit a phone with every count, so phones show only the current tab's. */}
+              {t.id !== "stats" && items && (
+                <span className={cn("tabular text-xs text-muted", tab !== t.id && "hidden sm:inline")}>{counts[t.id]}</span>
+              )}
             </button>
           ))}
         </div>
       </nav>
 
       {loadError && <p className="mt-3 rounded-xl bg-bad/10 px-3 py-2 text-sm text-bad">{loadError}</p>}
+      {(ebayReturn?.result === "error" || ebayReturn?.result === "declined") && (
+        <p className="mt-3 rounded-xl bg-bad/10 px-3 py-2 text-sm text-bad">
+          {ebayReturn.result === "declined" ? "eBay wasn't connected (access was declined)." : "Connecting eBay failed. Try again from an item's Sell screen."}
+        </p>
+      )}
 
       {tab === "stats" ? (
         <div className="pt-3">
@@ -152,7 +214,10 @@ export function InventoryApp() {
             {categories.length > 0 && (
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSubcategory("");
+                }}
                 className="w-32 shrink-0 rounded-xl border border-border bg-surface px-2 text-sm sm:w-44"
                 aria-label="Filter by category"
               >
@@ -164,12 +229,38 @@ export function InventoryApp() {
             )}
           </div>
 
+          {subcategoryChips.length > 0 && (
+            <div
+              className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              role="group"
+              aria-label={`Filter ${category}`}
+            >
+              {[{ key: "", label: "All", count: inCategory.length }, ...subcategoryChips].map((chip) => (
+                <button
+                  key={chip.key || "all"}
+                  onClick={(e) => {
+                    setSubcategory(chip.key);
+                    e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+                  }}
+                  aria-pressed={activeSubcategory === chip.key}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
+                    activeSubcategory === chip.key ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface text-foreground",
+                  )}
+                >
+                  {chip.label}
+                  <span className={activeSubcategory === chip.key ? "opacity-80" : "text-muted"}>{chip.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {items === null && !loadError ? (
             <p className="py-16 text-center text-sm text-muted">Loading…</p>
           ) : visible.length === 0 ? (
             <EmptyState
               tab={tab}
-              filtered={Boolean(query || category)}
+              filtered={Boolean(query || category || activeSubcategory)}
               onAdd={() => (tab === "considering" ? setCheckingPurchase(true) : setAdding(true))}
             />
           ) : (
@@ -198,11 +289,12 @@ export function InventoryApp() {
           }}
         />
       )}
+      {editingSizes && <MeasurementsSheet onClose={() => setEditingSizes(false)} />}
       {adding && (
       <AddItemSheet
         onClose={() => setAdding(false)}
         defaultStatus={tab === "stats" || tab === "considering" ? "owned" : tab}
-        categories={categories}
+        taxonomy={taxonomy}
         onSaved={(item) => {
           upsert(item);
           setAdding(false);
@@ -213,11 +305,12 @@ export function InventoryApp() {
       <ItemDetailSheet
         key={selectedId ?? "none"}
         item={selected}
-        categories={categories}
+        taxonomy={taxonomy}
         onClose={() => setSelectedId(null)}
         onChanged={upsert}
         onOpenItem={setSelectedId}
         allItems={items ?? []}
+        ebayJustConnected={ebayReturn?.result === "connected" && ebayReturn.itemId === selectedId}
         onDeleted={(id) => {
           setSelectedId(null);
           setItems((list) => (list ?? []).filter((i) => i.id !== id));
@@ -236,7 +329,9 @@ function ItemCard({ item, onClick }: { item: ItemWithImages; onClick: () => void
       ? item.soldPrice
       : item.status === "for_sale"
         ? (item.askingPrice ?? item.estimatedValue ?? item.msrp)
-        : (item.estimatedValue ?? item.msrp ?? item.purchasePrice);
+        : item.status === "let_go"
+          ? item.purchasePrice
+          : (item.estimatedValue ?? item.msrp ?? item.purchasePrice);
   return (
     <button onClick={onClick} className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-surface text-left shadow-sm transition-shadow hover:shadow-md">
       <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-surface-2">
@@ -264,7 +359,13 @@ function ItemCard({ item, onClick }: { item: ItemWithImages; onClick: () => void
           </span>
           {item.status !== "owned" && item.status !== "considering" && <StatusBadge status={item.status} />}
         </div>
-        {item.status === "considering" ? (
+        {item.status === "let_go" ? (
+          <p className="truncate text-xs text-muted">
+            {[item.letGoMethod, item.letGoDate && new Date(`${item.letGoDate}T00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" })]
+              .filter(Boolean)
+              .join(" · ") || item.subcategory || item.category}
+          </p>
+        ) : item.status === "considering" ? (
           <p
             className={cn(
               "truncate text-xs font-medium",
@@ -274,7 +375,9 @@ function ItemCard({ item, onClick }: { item: ItemWithImages; onClick: () => void
             {waitLabel(item.considerUntil)}
           </p>
         ) : (
-          item.category && <p className="truncate text-xs text-muted">{item.category}</p>
+          (item.subcategory || item.category) && (
+            <p className="truncate text-xs text-muted">{item.subcategory || item.category}</p>
+          )
         )}
       </div>
     </button>
@@ -288,6 +391,8 @@ function EmptyState({ tab, filtered, onAdd }: { tab: ItemStatus; filtered: boole
         owned: "Nothing here yet. Add your first item by scanning its barcode, snapping a photo, or typing it in.",
         for_sale: "Nothing listed. Open an item and tap “Sell this” to move it here.",
         sold: "Items you mark as sold show up here with what you made.",
+        let_go:
+          "Things you donate, give away or throw out show up here, with a log of why you let them go. Open an item and tap “Let it go”.",
         considering:
           "Thinking about buying something? Check it against what you own first, and give it a few days on your wishlist before you decide.",
       }[tab];

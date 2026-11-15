@@ -4,10 +4,12 @@ import { Camera, Check, Heart, ScanBarcode, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ItemWithImages } from "@/db/schema";
 import { api, jsonBody, resizeImage } from "@/lib/client";
-import type { BuyCheck, ProductInfo } from "@/lib/types";
+import { looksWearable } from "@/lib/measurements";
+import type { BuyCheck, ProductInfo, SizeAdvice } from "@/lib/types";
 import { MethodButton } from "./add-item-sheet";
 import { BarcodeScanner } from "./barcode-scanner";
 import { dateInDays, VerdictView, WAIT_OPTIONS } from "./mindful";
+import { SizeCard } from "./size-advice";
 import { Button, cn, ErrorNote, Field, Input, Sheet, Spinner } from "./ui";
 
 type Step = "ask" | "scan" | "checking" | "result";
@@ -37,6 +39,8 @@ export function BuyCheckSheet({
   const [step, setStep] = useState<Step>("ask");
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [link, setLink] = useState("");
+  const [sizeAdvice, setSizeAdvice] = useState<SizeAdvice | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [label, setLabel] = useState("");
   const [product, setProduct] = useState<ProductInfo | null>(null);
@@ -53,6 +57,7 @@ export function BuyCheckSheet({
   useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
 
   const priceValue = price.trim() === "" ? null : Number(price);
+  const linkValue = /^https?:\/\/\S+$/i.test(link.trim()) ? link.trim() : null;
   // Read by callbacks that must stay stable while the barcode scanner is mounted.
   const priceRef = useRef(priceValue);
   useEffect(() => {
@@ -145,8 +150,11 @@ export function BuyCheckSheet({
           upc: found?.upc ?? null,
           msrp: details.msrp ?? null,
           estimatedValue: kind === "wishlist" ? (priceValue ?? details.msrp ?? null) : (found?.estimatedValue ?? null),
+          notes: [linkValue && `Link: ${linkValue}`, sizeAdvice?.recommendedSize && `Size: ${sizeAdvice.recommendedSize}`]
+            .filter(Boolean)
+            .join("\n") || null,
           ...(kind === "wishlist"
-            ? { status: "considering", considerUntil: dateInDays(waitDays), buyCheck: result.check }
+            ? { status: "considering", considerUntil: dateInDays(waitDays), buyCheck: { ...result.check, size: sizeAdvice } }
             : { status: "owned", purchasePrice: priceValue, purchaseDate: today() }),
         }),
       );
@@ -236,6 +244,16 @@ export function BuyCheckSheet({
             <Field label="Price (optional)">
               <Input type="number" inputMode="decimal" min={0} step="0.01" placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} />
             </Field>
+            <Field label="Product link (optional)">
+              <Input
+                type="url"
+                inputMode="url"
+                placeholder="https://…"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+              />
+              <span className="text-xs text-muted">For clothes and shoes, Claude reads the seller&apos;s size chart here.</span>
+            </Field>
             <Button type="submit" variant="primary" disabled={!name.trim()}>
               <Sparkles size={16} /> Check it
             </Button>
@@ -268,6 +286,13 @@ export function BuyCheckSheet({
         <div className="flex flex-col gap-4">
           {error && <ErrorNote>{error}</ErrorNote>}
           <VerdictView check={result.check} items={result.items} onOpenItem={onOpenItem} />
+          {candidate && (
+            <SizeCard
+              product={{ ...(product ? fromProduct(product) : candidate), url: linkValue }}
+              auto={looksWearable(product ? fromProduct(product) : candidate)}
+              onAdvice={setSizeAdvice}
+            />
+          )}
           <p className="text-xs text-muted">
             Still unsure? Put it on your wishlist and decide once the wait is over. It won&apos;t count as something you own.
           </p>

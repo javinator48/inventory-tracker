@@ -15,6 +15,7 @@ const itemFieldsSchema = z.object({
   brand: optionalText,
   model: optionalText,
   category: optionalText,
+  subcategory: optionalText,
   description: optionalText,
   upc: optionalText,
   condition: optionalText,
@@ -33,6 +34,8 @@ const itemFieldsSchema = z.object({
   soldPrice: optionalMoney,
   soldDate: optionalDate,
   soldPlatform: optionalText,
+  letGoDate: optionalDate,
+  letGoMethod: optionalText,
 });
 
 export const itemInputSchema = itemFieldsSchema.extend({
@@ -68,11 +71,14 @@ async function attachImages(rows: Item[]): Promise<ItemWithImages[]> {
   return rows.map((r) => ({ ...r, images: images.filter((img) => img.itemId === r.id) }));
 }
 
-export async function listItems(opts: { status?: ItemStatus; query?: string; category?: string } = {}) {
+export async function listItems(
+  opts: { status?: ItemStatus; query?: string; category?: string; subcategory?: string } = {},
+) {
   const db = await getDb();
   const conditions = [];
   if (opts.status) conditions.push(eq(items.status, opts.status));
   if (opts.category) conditions.push(eq(sql`lower(${items.category})`, opts.category.toLowerCase()));
+  if (opts.subcategory) conditions.push(eq(sql`lower(${items.subcategory})`, opts.subcategory.toLowerCase()));
   // Every word must appear somewhere, so "white sneakers" finds "White leather sneakers".
   for (const word of opts.query?.split(/\s+/).filter(Boolean) ?? []) {
     const q = `%${word}%`;
@@ -82,6 +88,7 @@ export async function listItems(opts: { status?: ItemStatus; query?: string; cat
         like(items.brand, q),
         like(items.model, q),
         like(items.category, q),
+        like(items.subcategory, q),
         like(items.description, q),
         like(items.notes, q),
         like(items.location, q),
@@ -97,6 +104,23 @@ export async function listItems(opts: { status?: ItemStatus; query?: string; cat
   return attachImages(rows);
 }
 
+/** The categories in use, each with its subcategories, e.g. "Collectibles: Fountain pens, Watches". */
+export async function describeCategories(): Promise<string> {
+  const db = await getDb();
+  const rows = await db.selectDistinct({ category: items.category, subcategory: items.subcategory }).from(items);
+  const tree = new Map<string, Set<string>>();
+  for (const { category, subcategory } of rows) {
+    if (!category?.trim()) continue;
+    const subs = tree.get(category.trim()) ?? new Set<string>();
+    if (subcategory?.trim()) subs.add(subcategory.trim());
+    tree.set(category.trim(), subs);
+  }
+  return [...tree]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([category, subs]) => (subs.size ? `${category}: ${[...subs].sort().join(", ")}` : category))
+    .join("\n");
+}
+
 export async function getItem(id: number) {
   const db = await getDb();
   const rows = await db.select().from(items).where(eq(items.id, id));
@@ -109,6 +133,7 @@ function withDerivedFields(data: Partial<ItemInput>, existing?: Item) {
   const out: Partial<Item> = { ...data, updatedAt: now() };
   if (data.status === "for_sale" && existing?.status !== "for_sale") out.listedAt = now();
   if (data.status === "sold" && !data.soldDate && !existing?.soldDate) out.soldDate = today();
+  if (data.status === "let_go" && !data.letGoDate && !existing?.letGoDate) out.letGoDate = today();
   if (data.status === "considering" && !data.considerUntil && !existing?.considerUntil) {
     out.considerUntil = daysFromToday(DEFAULT_WAIT_DAYS);
   }
@@ -227,6 +252,7 @@ export async function getStats() {
   const wishlist = all.filter((i) => i.status === "considering");
   const forSale = all.filter((i) => i.status === "for_sale");
   const sold = all.filter((i) => i.status === "sold");
+  const letGo = all.filter((i) => i.status === "let_go");
   const round = (n: number) => Math.round(n * 100) / 100;
 
   const withCost = held.filter((i) => i.purchasePrice != null);
@@ -250,6 +276,7 @@ export async function getStats() {
       forSale: forSale.length,
       sold: sold.length,
       considering: wishlist.length,
+      letGo: letGo.length,
       totalUnits: units(held),
     },
     /** Number of units, i.e. items weighted by quantity. */
@@ -257,6 +284,7 @@ export async function getStats() {
       owned: units(all.filter((i) => i.status === "owned")),
       forSale: units(forSale),
       sold: units(sold),
+      letGo: units(letGo),
     },
     /** What the wishlist would cost: estimate, falling back to MSRP. */
     wishlistCost: round(wishlist.reduce((s, i) => s + itemValue(i), 0)),

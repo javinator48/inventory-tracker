@@ -9,6 +9,14 @@ export const FALLBACK_PARAMS = {
   fallbacks: "default",
 } as const;
 
+/** Reads a specific page, e.g. a seller's product page with its size chart. */
+export const WEB_FETCH_TOOL = {
+  type: "web_fetch_20260209",
+  name: "web_fetch",
+  max_uses: 5,
+  max_content_tokens: 30000,
+} as const;
+
 export const WEB_SEARCH_TOOL = {
   type: "web_search_20260209",
   name: "web_search",

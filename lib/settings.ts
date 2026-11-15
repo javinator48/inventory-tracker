@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { settings } from "@/db/schema";
 import { getDb } from "@/lib/db";
+import { hasAnyMeasurement, type Measurements, measurementsSchema } from "@/lib/measurements";
 import { deleteImage, readImage } from "@/lib/storage";
 
 export async function getSetting(key: string) {
@@ -36,4 +37,22 @@ export async function imageExists(key: string) {
   } catch {
     return false;
   }
+}
+
+const MEASUREMENTS = "body_measurements";
+
+/** The user's saved body measurements, or null if they haven't entered any. */
+export async function getMeasurements(): Promise<Measurements | null> {
+  const raw = await getSetting(MEASUREMENTS);
+  if (!raw) return null;
+  try {
+    return measurementsSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Saves (or with null, forgets) the user's measurements. */
+export async function setMeasurements(m: Measurements | null) {
+  await setSetting(MEASUREMENTS, m && hasAnyMeasurement(m) ? JSON.stringify(m) : null);
 }
