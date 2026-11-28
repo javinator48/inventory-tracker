@@ -2,9 +2,10 @@
 
 // Shared UI for mindful buying: buy-check verdicts, joy ratings and wishlist waits.
 
-import { Package, Sparkles } from "lucide-react";
+import { Package, Ruler, Sparkles } from "lucide-react";
 import type { ItemWithImages, JoyLevel } from "@/db/schema";
 import type { BuyCheck } from "@/lib/types";
+import { SizeAdviceView } from "./size-advice";
 import { cn } from "./ui";
 
 export const JOY_OPTIONS: { id: JoyLevel; label: string }[] = [
@@ -123,6 +124,15 @@ export function VerdictView({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {check.size?.applicable && (
+        <section className="flex flex-col gap-2 rounded-2xl bg-surface-2/60 p-3.5">
+          <h3 className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted">
+            <Ruler size={14} /> Your size
+          </h3>
+          <SizeAdviceView advice={check.size} />
         </section>
       )}
 

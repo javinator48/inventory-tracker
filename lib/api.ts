@@ -13,3 +13,13 @@ export function parseId(raw: string) {
 export function validationError(error: z.ZodError) {
   return jsonError(error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; "));
 }
+
+/** A JSON error response for a failed eBay or Claude call. */
+export async function failure(err: unknown, what: string) {
+  const { EbayError } = await import("@/lib/ebay");
+  if (err instanceof EbayError) return jsonError(err.message, err.status);
+  const { describeAiError } = await import("@/lib/ai/client");
+  console.error(`${what} failed`, err);
+  const { message, status } = describeAiError(err);
+  return jsonError(message, status);
+}

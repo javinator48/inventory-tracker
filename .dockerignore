@@ -9,3 +9,4 @@
 /demo/inventory.db
 *.tsbuildinfo
 docs/screenshots
+/.cache

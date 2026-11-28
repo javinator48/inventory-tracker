@@ -100,7 +100,7 @@ export function Sheet({
   );
 }
 
-const STATUS_LABEL = { owned: "Owned", for_sale: "For sale", sold: "Sold", considering: "Wishlist" } as const;
+const STATUS_LABEL = { owned: "Owned", for_sale: "For sale", sold: "Sold", considering: "Wishlist", let_go: "Let go" } as const;
 
 export function StatusBadge({ status }: { status: keyof typeof STATUS_LABEL }) {
   return (
@@ -111,6 +111,7 @@ export function StatusBadge({ status }: { status: keyof typeof STATUS_LABEL }) {
         status === "for_sale" && "bg-accent/15 text-accent",
         status === "sold" && "bg-good/15 text-good",
         status === "considering" && "bg-warn/15 text-warn",
+        status === "let_go" && "bg-surface-2 text-muted ring-1 ring-border",
       )}
     >
       {STATUS_LABEL[status]}

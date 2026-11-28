@@ -15,13 +15,20 @@ A self-hosted web app for keeping track of everything you own, what you're selli
 
 ## Features
 
-- **Owned, For sale, Sold and Wishlist tabs**, with search and a category filter. Move an item from Owned to For sale to Sold, recording its asking price and then its sale price, date and platform. Sell some units of an item and keep the rest.
+- **Owned, For sale, Sold, Wishlist and Let go tabs**, with search, a category filter and a joy filter, sorted by recently updated, date added, price or name. Pick a category to filter deeper by subcategory, e.g. Collectibles → Watches or Fountain pens. Move an item from Owned to For sale to Sold, recording its asking price and then its sale price, date and platform. Sell some units of an item and keep the rest.
+- **What you paid, at a glance:** cards on the Owned tab show what you paid. Items without a purchase price show their estimated value, marked "est.".
+- **Work time:** see every price as the years, workdays, hours and minutes of work it costs you, from your yearly income and hours. Count from your pay before tax, or from take-home pay with a tax rate you type in or one Claude estimates for where you live. See the [example below](#work-time-an-example).
+- **Let go:** when you donate, give away or throw something out, log how and why, and what you learned. "Before you buy" reads the log to flag repeat mistakes.
 - **Before you buy:** check a possible purchase against everything you own, using ideas from Marie Kondo's KonMari method. See the [example below](#before-you-buy-an-example).
 - **Try it on:** add photos or names of clothes you're thinking of buying. Claude pairs them with clothes you own, points out near-duplicates, and (with a Gemini API key) shows an image of you wearing each outfit, made from a saved photo of you. The chat assistant does the same when you attach photos.
+- **My sizes:** save your body measurements once (in or cm). When you check clothes or shoes in **Before you buy** (paste the product link) or ask the assistant, Claude reads the seller's size chart and picks the size that fits you, with your measurements next to the chart's. Measurements stay in your database and are only sent to Claude for a size check.
+- **Sell it everywhere:** tap **Sell this** on an item. Claude checks what it has recently sold for, picks a price, and writes a listing for eBay, Facebook Marketplace and Depop from your photos and details. With eBay connected (see [Selling on eBay](#selling-on-ebay)), **Post to eBay** puts it live in about a minute: it uploads the photos, picks the category, and fills in the item specifics and condition. Facebook Marketplace and Depop don't let apps post for you, so the app gets each listing ready to paste: copy buttons, **Save photos**, and a link to the platform's create-listing page. When it sells anywhere, **Mark sold** ends the eBay listing (or lowers its quantity) and reminds you to take down the others. Sales on eBay are spotted automatically.
+- **Joy journal:** a dated log on each item of the moments it brought you joy and what you love or dislike about it, filterable by kind. The assistant can write entries for you, and the "Before you buy" check reads them.
 - **Does it spark joy?** Rate what you own as sparking joy, neutral, or not. The ratings feed the "Before you buy" check, and the Stats tab lists items you might let go.
 - **Barcode scanning** with the phone camera. Lookups use [UPCitemdb](https://www.upcitemdb.com/) for the name, description, MSRP and images. If a barcode isn't there, the app falls back to a Claude web search.
 - **Snap a photo and identify:** Claude recognizes the product, then searches the web for its MSRP, typical used price, and product images.
 - **Photos** from the camera, from a file, or from the web. Web images are downloaded and stored locally, and the app only offers image links it has checked will load.
+- **Professional photos:** tap ✨ on a photo to make a clean product shot. **Remove background** cuts your exact photo out and puts it on a white or grey backdrop. It runs on your computer with [BiRefNet](https://huggingface.co/onnx-community/BiRefNet_lite-ONNX), so nothing is redrawn. **AI studio photo** (with a Gemini API key) redraws it with studio lighting on a white, grey or lifestyle backdrop; it looks more polished, but small details like printed text can change. Either way, the original photo is kept.
 - **Value estimates:** one tap asks Claude to check recent sold listings and estimate what an item would sell for today, with a price range and sources.
 - **Stats:**
   - total estimated value, value listed for sale, and cost basis;
@@ -85,6 +92,21 @@ The try-on for the *Field jacket layer-up* outfit (the new jacket and boots with
 
 The person in the photo is **fictional**: they were generated with Gemini for this example, so no real person's likeness is used. The boots and the sample wardrobe's product photos were generated with Gemini too. In the app, you use a photo of yourself. It's stored locally and only sent to Gemini when you ask to see an outfit on you.
 
+## Work time: an example
+
+Open ⏱ **Work time** next to **Add item**, enter your yearly income and hours, and every price also shows how long you'd work to pay for it. A "year" is a full year of your work and a "day" is one workday (a fifth of your hours per week), so a price equal to your yearly pay reads **1y**.
+
+In this example, the income is $62,400 a year at 40 hours a week, counted as take-home pay in Los Angeles. Claude looked up the 2026 federal, California and payroll taxes, which come to 20.4%, leaving $23.88 an hour. The automatic pilot watch that cost $1,150 took **6 days and 9 minutes** of work, and a $6,995 Leica Q3 would take **36 days, 4 hours and 55 minutes**:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-time-worked.png" width="24%" alt="Owned items sorted by price, high to low, each showing what was paid and the time worked to pay for it" />
+  <img src="docs/screenshots/mobile-item-time.png" width="24%" alt="Item details: the estimated value and price paid, each with its time worked" />
+  <img src="docs/screenshots/mobile-work-time.png" width="24%" alt="Work time settings: take-home pay, with a 2026 tax estimate for Los Angeles broken down into federal, state and payroll taxes" />
+  <img src="docs/screenshots/mobile-before-you-buy-time.png" width="24%" alt="Before you buy: a $6,995 camera is 36 days, 4 hours and 55 minutes of work" />
+</p>
+
+The tax estimate assumes wages are your only income, the standard deduction and no pre-tax contributions; type your own rate if your pay stub says otherwise. Your income stays in your database, and it's only sent to Claude when you tap **Estimate taxes for my location**.
+
 ## Tech stack
 
 - [Next.js 16](https://nextjs.org/) (App Router), React 19, TypeScript, Tailwind CSS v4
@@ -114,12 +136,27 @@ The database (`data/inventory.db`) and uploaded photos (`data/uploads/`) are cre
 | Variable | Purpose |
 |---|---|
 | `ANTHROPIC_API_KEY` | Enables photo identification, the barcode fallback, value estimates and chat |
-| `GEMINI_API_KEY` | Optional. Enables "Try it on" images of you wearing an outfit; Claude can't generate images, so [Gemini](https://aistudio.google.com/apikey) draws them. Outfit suggestions work without it. |
+| `GEMINI_API_KEY` | Optional. Enables "Try it on" images of you wearing an outfit, and AI studio photos; Claude can't generate images, so [Gemini](https://aistudio.google.com/apikey) draws them. Outfit suggestions and "Remove background" work without it. |
 | `GEMINI_IMAGE_MODEL` | Optional. The Gemini image model, `gemini-3.1-flash-image` by default |
 | `DATABASE_URL` | Defaults to `file:./data/inventory.db`. Use `libsql://…` for Turso. |
 | `DATABASE_AUTH_TOKEN` | Only needed for a remote libSQL database or Turso |
 | `UPLOAD_DIR` | Where photos are stored. Defaults to `./data/uploads`. |
 | `APP_PASSWORD` | If set, every page and API route requires signing in |
+| `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RU_NAME` | Optional. Your eBay developer keys, for posting listings to eBay. See [Selling on eBay](#selling-on-ebay). |
+| `EBAY_ENVIRONMENT` | Optional. `sandbox` to try it against eBay's sandbox; production by default |
+| `MODEL_CACHE_DIR` | Where the background-removal model (about 225 MB, downloaded on first use) is kept. Defaults to `./.cache/models`. |
+
+### Selling on eBay
+
+eBay posting uses eBay's official Sell APIs with your own free developer keys. You set it up once:
+
+1. Sign up at [developer.ebay.com](https://developer.ebay.com/) with your eBay account and create a **Production** keyset (the App ID is `EBAY_CLIENT_ID`, the Cert ID is `EBAY_CLIENT_SECRET`). eBay asks how you handle marketplace account deletion notifications; this app only stores your own listings, so you can choose the exemption.
+2. Under **User Tokens → Get a Token from eBay via Your Application**, add a redirect URL (RuName). Set its **auth accepted URL** to `https://<your-app-address>/api/ebay/callback`, e.g. your Tailscale address. The RuName itself (it looks like `Your_Name-YourApp-PRD-abc123-defgh`) is `EBAY_RU_NAME`.
+3. Put the three values in `.env.local` and restart the app.
+4. In eBay Seller Hub, make sure you have a shipping, payment and return **business policy**. Every listing uses them.
+5. Open any item → **Sell this** → eBay → **Connect eBay**, agree on eBay's page, then pick your ZIP code and policies.
+
+The app gets access to your eBay listings and selling policies, nothing else. The tokens are kept in your database, and **Disconnect eBay** removes them.
 
 ## Using it on your phone
 
@@ -139,7 +176,7 @@ Set `APP_PASSWORD` before the app is reachable from anywhere other than this com
 
 ## How values are calculated
 
-Each item counts at its **estimated value**, falling back to its **MSRP** and then its **purchase price**, multiplied by quantity. Gains and profits only include items that have a purchase price.
+Each item counts at its **estimated value**, falling back to its **MSRP** and then its **purchase price**, multiplied by quantity. Gains and profits only include items that have a purchase price. Cards on the Owned tab show the **purchase price** instead, falling back to the estimate when it's missing.
 
 ## Project layout
 
@@ -153,13 +190,15 @@ Each item counts at its **estimated value**, falling back to its **MSRP** and th
 | `lib/ai/identify.ts` | Product identification and value estimates (Claude with web search) |
 | `lib/ai/assistant.ts` | The chat assistant: inventory tools, photos, edit proposals, purchase checks and web search |
 | `lib/ai/buy-check.ts`, `lib/ai/konmari.ts` | The "Before you buy" check and the KonMari guidance it uses |
-| `lib/ai/outfits.ts`, `lib/ai/gemini.ts` | Outfit pairings (Claude) and try-on images (Gemini) |
+| `lib/ai/outfits.ts`, `lib/ai/gemini.ts` | Outfit pairings (Claude), and try-on images and AI studio photos (Gemini) |
 | `lib/images.ts` | Checks that suggested image URLs actually load |
+| `lib/cutout.ts` | "Remove background": local cutout onto a plain backdrop |
+| `lib/work-time.ts`, `lib/ai/taxes.ts` | Work time: prices as time worked, and the take-home tax estimate (Claude with web search) |
 | `proxy.ts` | The optional password gate |
 
 ## Screenshot credits
 
-The screenshots use sample data. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
+The screenshots use sample data; the Work time ones use the demo data in `demo/`. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
 
 | Item | Photo | License |
 |---|---|---|
@@ -172,6 +211,10 @@ The screenshots use sample data. In the try-on example, the person, the boots an
 | iPad Air | [メイド理世](https://commons.wikimedia.org/wiki/File:About_iPad_Air_11-inch_(M2).jpg) | CC BY-SA 4.0 |
 | LEGO Millennium Falcon | [Cappo80](https://commons.wikimedia.org/wiki/File:Millennium_falcon_lego.jpg) | Public domain |
 | Road bike | [Roy Egloff](https://commons.wikimedia.org/wiki/File:CH.ZH.Affoltern-am-Albis_2024-03-30_road-bike-racing.jpg) | CC BY-SA 4.0 |
+| Automatic pilot watch (Work time example) | [Stefan Bellini](https://commons.wikimedia.org/wiki/File:Fortis_Flieger_GMT_(edited).jpg) | CC0 |
+| City bike (Work time example) | [Shams948](https://commons.wikimedia.org/wiki/File:Bicycle_02.jpg) | CC0 |
+| Espresso machine (Work time example) | [Lesekreis](https://commons.wikimedia.org/wiki/File:Espressso_machine_2014.JPG) | CC0 |
+| 15.6" laptop (Work time example) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:15.6%22_%D0%9D%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA_HP_Laptop_15s-eq1319ur_%D1%87%D1%91%D1%80%D0%BD%D1%8B%D0%B9.jpg) | CC0 |
 | Olive field jacket (try-on example) | [Anonymous](https://commons.wikimedia.org/wiki/File:(US)_JACKET,_FIELD,_M-1943_(STOCK_NO_55-J-190-55-J-192-98),_2002.1743.jpg) | CC0 |
 
 Product names and trademarks belong to their owners.

@@ -44,6 +44,13 @@ export function StatsView({ stats, onOpenItem }: { stats: InventoryStats | null;
             sub={`${stats.counts.considering} item${stats.counts.considering === 1 ? "" : "s"}, not counted above`}
           />
         )}
+        {stats.counts.letGo > 0 && (
+          <Tile
+            label="Let go"
+            value={String(stats.units.letGo)}
+            sub={`unit${stats.units.letGo === 1 ? "" : "s"} donated, given away or discarded`}
+          />
+        )}
       </div>
 
       <JoySection joy={stats.joy} onOpenItem={onOpenItem} />

@@ -3,12 +3,14 @@
 import type { ItemWithImages } from "@/db/schema";
 
 export type { BuyCheck } from "@/lib/buy-check-schema";
+export type { SizeAdvice } from "@/lib/size-advice-schema";
 
 export type ProductInfo = {
   name: string;
   brand: string | null;
   model: string | null;
   category: string | null;
+  subcategory: string | null;
   description: string | null;
   upc: string | null;
   msrp: number | null;

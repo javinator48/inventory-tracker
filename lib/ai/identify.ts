@@ -1,7 +1,13 @@
 import "server-only";
-import type { BetaContentBlockParam, BetaMessageParam, BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type {
+  BetaContentBlockParam,
+  BetaMessageParam,
+  BetaTool,
+  BetaToolUnion,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
 import { findWorkingImages } from "@/lib/images";
+import { describeCategories } from "@/lib/items";
 import type { ProductInfo, ValueEstimate } from "@/lib/types";
 import { AiNotConfiguredError, aiConfigured, FALLBACK_PARAMS, getClient, MODEL, WEB_SEARCH_TOOL } from "./client";
 
@@ -27,6 +33,7 @@ const RECORD_ITEM_TOOL: BetaTool = {
       brand: nullable("string"),
       model: { ...nullable("string"), description: "Model name or number" },
       category: { ...nullable("string"), description: "One broad category, e.g. Electronics, Tools, Clothing, Kitchen, Books, Toys, Sports, Furniture, Collectibles" },
+      subcategory: { ...nullable("string"), description: "The kind of product within the category, plural, e.g. Watches, Fountain pens, Headphones, Cameras, Power tools, Sneakers" },
       description: { ...nullable("string"), description: "1-3 sentence factual description" },
       upc: nullable("string"),
       msrp: { ...nullable("number"), description: "Original retail price in USD when new" },
@@ -35,7 +42,7 @@ const RECORD_ITEM_TOOL: BetaTool = {
       sources: { ...sourcesSchema, description: "Pages you used, product pages first (their preview images are shown to the user)" },
       confidence: { type: "string", enum: ["high", "medium", "low"] },
     },
-    required: ["name", "brand", "model", "category", "description", "upc", "msrp", "estimatedValue", "imageUrls", "sources", "confidence"],
+    required: ["name", "brand", "model", "category", "subcategory", "description", "upc", "msrp", "estimatedValue", "imageUrls", "sources", "confidence"],
     additionalProperties: false,
   },
 };
@@ -63,6 +70,7 @@ const productSchema = z.object({
   brand: z.string().nullable(),
   model: z.string().nullable(),
   category: z.string().nullable(),
+  subcategory: z.string().nullable(),
   description: z.string().nullable(),
   upc: z.string().nullable(),
   msrp: z.number().nullable(),
@@ -93,6 +101,8 @@ export async function researchAndRecord(
   content: BetaContentBlockParam[],
   recordTool: BetaTool,
   system: string = SYSTEM,
+  /** Extra server tools besides web search, e.g. web fetch. */
+  extraTools: BetaToolUnion[] = [],
 ): Promise<unknown> {
   if (!aiConfigured()) throw new AiNotConfiguredError();
   const client = getClient();
@@ -107,7 +117,7 @@ export async function researchAndRecord(
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },
       system,
-      tools: [WEB_SEARCH_TOOL, recordTool],
+      tools: [WEB_SEARCH_TOOL, ...extraTools, recordTool],
       messages,
     });
 
@@ -154,6 +164,14 @@ export async function identifyProduct(input: IdentifyInput): Promise<ProductInfo
     content.push({ type: "text", text: `Find the product with barcode (UPC/EAN) ${input.upc} and research it.` });
   } else {
     content.push({ type: "text", text: `Find this product and research it: ${input.query}` });
+  }
+  // Reusing the owner's names keeps the category and subcategory filters tidy.
+  const existing = await describeCategories();
+  if (existing) {
+    content.push({
+      type: "text",
+      text: `The owner's existing categories and subcategories. Reuse these exact names when one fits; only invent a new one when none does:\n${existing}`,
+    });
   }
   return toProductInfo(await researchAndRecord(content, RECORD_ITEM_TOOL));
 }
