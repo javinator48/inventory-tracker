@@ -119,6 +119,10 @@ The tax estimate assumes wages are your only income, the standard deduction and 
 
 Entries are newest first, and you can change the date to log something that happened earlier. Once an item has more than one kind of entry, chips filter the log by kind.
 
+<p align="center">
+  <img src="docs/screenshots/mobile-joy-journal.png" width="36%" alt="The joy journal on an automatic pilot watch: four dated entries (two Joy, one Love, one Dislike) grouped by month, with filter chips for each kind" />
+</p>
+
 Over time, the journal shows whether something is still a keeper. It also makes the rest of the app smarter:
 
 - **Before you buy** reads the journal entries of the things you own. A dislike the new item would fix counts in its favour; a near-copy of something you already love counts against it.
@@ -141,6 +145,13 @@ Then, when you check clothes or shoes in **Before you buy**, paste the product l
 
 It works with both kinds of size chart: ones that list body measurements, and ones that measure the garment itself (laid flat, "pit to pit"), where Claude allows extra room for the fit you like.
 
+In this example, a fictional person with a 99 cm chest, 46 cm shoulders and long arms checks a Uniqlo slim-fit Oxford shirt. Claude found Uniqlo's garment chart, compared it with the saved measurements, and picked **M**, or L for a looser body:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-my-sizes.png" width="36%" alt="My sizes: height, weight, chest, waist, hips, inseam, neck and sleeve in inches, each with a short how-to" />
+  <img src="docs/screenshots/mobile-size-advice.png" width="36%" alt="Your size: M or L, likely fit, with an explanation and a table comparing chest, shoulder width and sleeve with the garment chart" />
+</p>
+
 If you save the item to your wishlist, the size goes with it. You can also ask the chat assistant (*"what size should I get in these boots?"*) and attach a link or photo. Your measurements stay in your own database and are only sent to Claude for a size check.
 
 ## Selling your things
@@ -153,7 +164,13 @@ Open any item you own and tap **Sell this**. Claude looks at your photos and det
 | **Facebook Marketplace** | Short and searchable, with a friendly, brief description and a Marketplace category | A little above what you'd accept, because local buyers haggle |
 | **Depop** | Brand, item, size and colour first, then condition and details, and up to 5 hashtags | Like eBay for clothing and accessories |
 
-Prices are rounded to sensible numbers, and the reasoning and sources are shown so you can judge them. Claude only describes what it can see or was told. If a photo shows a scratch, the listing says so; honest listings sell better and avoid returns. You can edit every title, description and price before posting.
+Prices are rounded to sensible numbers, and the reasoning and sources are shown so you can judge them. Here, for a used Olympus PEN E-PL3 with its kit lens, Claude found recent sales between $110 and $190 and priced it at $155 on eBay, $165 on Facebook Marketplace (room to haggle) and $160 on Depop:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-sell-ebay.png" width="36%" alt="Sell: recently sold for $110–$190, Claude's pricing reasoning with sources, and the eBay draft with an 80-character title, price and description" />
+  <img src="docs/screenshots/mobile-sell-facebook.png" width="36%" alt="The Facebook Marketplace listing: description, then copy buttons for the title, description and price, Save photos, and a button to open Facebook Marketplace, with the condition and category to pick" />
+</p>
+ Claude only describes what it can see or was told. If a photo shows a scratch, the listing says so; honest listings sell better and avoid returns. You can edit every title, description and price before posting.
 
 **Posting:**
 
@@ -253,7 +270,7 @@ Each item counts at its **estimated value**, falling back to its **MSRP** and th
 
 ## Screenshot credits
 
-The screenshots use sample data; the Work time ones use the demo data in `demo/`. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
+The screenshots use sample data; the Work time, joy journal, sizing and selling ones use the demo data in `demo/`, and the size advice and listings in them were written by Claude. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
 
 | Item | Photo | License |
 |---|---|---|
@@ -276,4 +293,8 @@ Product names and trademarks belong to their owners.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The photos in `docs/screenshots/` that come from Wikimedia Commons keep their own licenses, listed under [Screenshot credits](#screenshot-credits).
+The code is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): you're free to use, copy, modify and share it for personal, hobby, research, educational and other noncommercial purposes, but **not for commercial use**, such as selling it, offering it as a paid service, or using it in a business. For a commercial license, contact the author.
+
+Versions published before this change were released under the MIT License, and copies obtained under it keep those terms.
+
+The photos in `docs/screenshots/` that come from Wikimedia Commons keep their own licenses, listed under [Screenshot credits](#screenshot-credits).
