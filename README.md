@@ -21,9 +21,9 @@ A self-hosted web app for keeping track of everything you own, what you're selli
 - **Let go:** when you donate, give away or throw something out, log how and why, and what you learned. "Before you buy" reads the log to flag repeat mistakes.
 - **Before you buy:** check a possible purchase against everything you own, using ideas from Marie Kondo's KonMari method. See the [example below](#before-you-buy-an-example).
 - **Try it on:** add photos or names of clothes you're thinking of buying. Claude pairs them with clothes you own, points out near-duplicates, and (with a Gemini API key) shows an image of you wearing each outfit, made from a saved photo of you. The chat assistant does the same when you attach photos.
-- **My sizes:** save your body measurements once (in or cm). When you check clothes or shoes in **Before you buy** (paste the product link) or ask the assistant, Claude reads the seller's size chart and picks the size that fits you, with your measurements next to the chart's. Measurements stay in your database and are only sent to Claude for a size check.
-- **Sell it everywhere:** tap **Sell this** on an item. Claude checks what it has recently sold for, picks a price, and writes a listing for eBay, Facebook Marketplace and Depop from your photos and details. With eBay connected (see [Selling on eBay](#selling-on-ebay)), **Post to eBay** puts it live in about a minute: it uploads the photos, picks the category, and fills in the item specifics and condition. Facebook Marketplace and Depop don't let apps post for you, so the app gets each listing ready to paste: copy buttons, **Save photos**, and a link to the platform's create-listing page. When it sells anywhere, **Mark sold** ends the eBay listing (or lowers its quantity) and reminds you to take down the others. Sales on eBay are spotted automatically.
-- **Joy journal:** a dated log on each item of the moments it brought you joy and what you love or dislike about it, filterable by kind. The assistant can write entries for you, and the "Before you buy" check reads them.
+- **My sizes:** save your body measurements once (in or cm). When you check clothes or shoes in **Before you buy** (paste the product link) or ask the assistant, Claude reads the seller's size chart and picks the size that fits you, with your measurements next to the chart's. Measurements stay in your database and are only sent to Claude for a size check. See [Buying clothes that fit](#buying-clothes-that-fit).
+- **Sell it everywhere:** tap **Sell this** on an item. Claude checks what it has recently sold for, picks a price, and writes a listing for eBay, Facebook Marketplace and Depop from your photos and details. With eBay connected (see [Selling on eBay](#selling-on-ebay)), **Post to eBay** puts it live in about a minute: it uploads the photos, picks the category, and fills in the item specifics and condition. Facebook Marketplace and Depop don't let apps post for you, so the app gets each listing ready to paste: copy buttons, **Save photos**, and a link to the platform's create-listing page. When it sells anywhere, **Mark sold** ends the eBay listing (or lowers its quantity) and reminds you to take down the others. Sales on eBay are spotted automatically. See [Selling your things](#selling-your-things).
+- **Joy journal:** a dated log on each item of the moments it brought you joy and what you love or dislike about it, filterable by kind. The assistant can write entries for you, and the "Before you buy" check reads them. See [Joy journal](#joy-journal).
 - **Does it spark joy?** Rate what you own as sparking joy, neutral, or not. The ratings feed the "Before you buy" check, and the Stats tab lists items you might let go.
 - **Barcode scanning** with the phone camera. Lookups use [UPCitemdb](https://www.upcitemdb.com/) for the name, description, MSRP and images. If a barcode isn't there, the app falls back to a Claude web search.
 - **Snap a photo and identify:** Claude recognizes the product, then searches the web for its MSRP, typical used price, and product images.
@@ -106,6 +106,78 @@ In this example, the income is $62,400 a year at 40 hours a week, counted as tak
 </p>
 
 The tax estimate assumes wages are your only income, the standard deduction and no pre-tax contributions; type your own rate if your pay stub says otherwise. Your income stays in your database, and it's only sent to Claude when you tap **Estimate taxes for my location**.
+
+## Joy journal
+
+"Does it spark joy?" is a snapshot. The joy journal is the story behind it: a dated log on every item of how it actually fits into your life. Open an item, tap **New entry**, and pick a kind:
+
+| Kind | What to write | Example |
+|---|---|---|
+| ✨ **Joy** | A moment it made you happy | *"Wore it to my sister's wedding and got three compliments."* |
+| ❤️ **Love** | What you love about it | *"The bracelet is comfortable all day, even when typing."* |
+| 👎 **Dislike** | What bugs you about it | *"Too heavy to wear to the gym."* |
+
+Entries are newest first, and you can change the date to log something that happened earlier. Once an item has more than one kind of entry, chips filter the log by kind.
+
+<p align="center">
+  <img src="docs/screenshots/mobile-joy-journal.png" width="36%" alt="The joy journal on an automatic pilot watch: four dated entries (two Joy, one Love, one Dislike) grouped by month, with filter chips for each kind" />
+</p>
+
+Over time, the journal shows whether something is still a keeper. It also makes the rest of the app smarter:
+
+- **Before you buy** reads the journal entries of the things you own. A dislike the new item would fix counts in its favour; a near-copy of something you already love counts against it.
+- **The assistant** can read an item's journal and write entries for you: tell it *"I took the X100V hiking today and loved it"* and it logs a Joy entry on the right item.
+- **Letting go** uses the same journal with three other kinds: 🕊️ **Why** you let it go, 🙏 **Thanks** for what it gave you, and 💡 **Lesson** about what to buy next time. Before you buy reads these too, so it can warn you before you repeat a mistake.
+
+## Buying clothes that fit
+
+Save your body measurements once under 📏 **My sizes** (next to **Try it on**). Every field is optional; more measurements give better advice:
+
+- **Measurements:** height, weight, chest, waist, hips, inseam, neck, sleeve, shoulders and foot length, in inches and pounds or centimetres and kilograms. Most fields say how to measure them, and switching units converts what you've typed.
+- **What you already know:** your usual shoe size, sizes that fit you well in specific brands (*"M in Uniqlo, 32x32 in Levi's 511"*), whether you like a slim, regular or relaxed fit, and anything else (*"broad shoulders, long arms"*).
+
+Then, when you check clothes or shoes in **Before you buy**, paste the product link. The app notices that the item is something worn and sizes it automatically. Claude opens the seller's page, finds the size chart for that exact product (or the brand's chart if the page has none), and gives you:
+
+- **the size to buy**, and the next-best size if you're between sizes or want a looser fit;
+- **why**, in a sentence or two: how it will fit you, and where it may be tight or long;
+- **your measurements next to the chart's** for that size, one row per measurement;
+- **how sure it is** (high, medium or low), the chart it used, and any measurements you haven't saved that would make it more reliable.
+
+It works with both kinds of size chart: ones that list body measurements, and ones that measure the garment itself (laid flat, "pit to pit"), where Claude allows extra room for the fit you like.
+
+In this example, a fictional person with a 99 cm chest, 46 cm shoulders and long arms checks a Uniqlo slim-fit Oxford shirt. Claude found Uniqlo's garment chart, compared it with the saved measurements, and picked **M**, or L for a looser body:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-my-sizes.png" width="36%" alt="My sizes: height, weight, chest, waist, hips, inseam, neck and sleeve in inches, each with a short how-to" />
+  <img src="docs/screenshots/mobile-size-advice.png" width="36%" alt="Your size: M or L, likely fit, with an explanation and a table comparing chest, shoulder width and sleeve with the garment chart" />
+</p>
+
+If you save the item to your wishlist, the size goes with it. You can also ask the chat assistant (*"what size should I get in these boots?"*) and attach a link or photo. Your measurements stay in your own database and are only sent to Claude for a size check.
+
+## Selling your things
+
+Open any item you own and tap **Sell this**. Claude looks at your photos and details, checks what the same item has recently **sold** for (sold listings, not hopeful asking prices), and writes three listings at once, each in the style its buyers expect:
+
+| Platform | Title and description | Price |
+|---|---|---|
+| **eBay** | Up to 80 characters of what buyers search for (brand, model, key specs, size, colour), and a plain, specific description with an honest condition note | Around the middle of recent sold prices, since buyers pay shipping and the seller pays ~13% fees |
+| **Facebook Marketplace** | Short and searchable, with a friendly, brief description and a Marketplace category | A little above what you'd accept, because local buyers haggle |
+| **Depop** | Brand, item, size and colour first, then condition and details, and up to 5 hashtags | Like eBay for clothing and accessories |
+
+Prices are rounded to sensible numbers, and the reasoning and sources are shown so you can judge them. Here, for a used Olympus PEN E-PL3 with its kit lens, Claude found recent sales between $110 and $190 and priced it at $155 on eBay, $165 on Facebook Marketplace (room to haggle) and $160 on Depop:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-sell-ebay.png" width="36%" alt="Sell: recently sold for $110–$190, Claude's pricing reasoning with sources, and the eBay draft with an 80-character title, price and description" />
+  <img src="docs/screenshots/mobile-sell-facebook.png" width="36%" alt="The Facebook Marketplace listing: description, then copy buttons for the title, description and price, Save photos, and a button to open Facebook Marketplace, with the condition and category to pick" />
+</p>
+ Claude only describes what it can see or was told. If a photo shows a scratch, the listing says so; honest listings sell better and avoid returns. You can edit every title, description and price before posting.
+
+**Posting:**
+
+- **eBay** (once you've [connected it](#selling-on-ebay)): **Post to eBay** puts the listing live in about a minute. The app uploads your photos, picks the eBay category, fills in the item specifics and condition, and uses your shipping, payment and return policies. **Update on eBay** pushes later edits.
+- **Facebook Marketplace and Depop** don't let apps post for you, so the app does everything else. Tap **Copy** next to the title, description and price, **Save photos** to your phone, and the link opens the platform's create-listing page. Paste, and you're done.
+
+**After it sells:** tap **Mark sold** and pick where it sold. The app records the price, date and platform, ends the eBay listing (or lowers its quantity if you're selling several), and reminds you which other listings to take down. Sales made on eBay are noticed automatically. The item moves to the **Sold** tab, and Stats shows your profit.
 
 ## Tech stack
 
@@ -198,7 +270,7 @@ Each item counts at its **estimated value**, falling back to its **MSRP** and th
 
 ## Screenshot credits
 
-The screenshots use sample data; the Work time ones use the demo data in `demo/`. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
+The screenshots use sample data; the Work time, joy journal, sizing and selling ones use the demo data in `demo/`, and the size advice and listings in them were written by Claude. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
 
 | Item | Photo | License |
 |---|---|---|
@@ -221,4 +293,8 @@ Product names and trademarks belong to their owners.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The photos in `docs/screenshots/` that come from Wikimedia Commons keep their own licenses, listed under [Screenshot credits](#screenshot-credits).
+The code is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): you're free to use, copy, modify and share it for personal, hobby, research, educational and other noncommercial purposes, but **not for commercial use**, such as selling it, offering it as a paid service, or using it in a business. For a commercial license, contact the author.
+
+Versions published before this change were released under the MIT License, and copies obtained under it keep those terms.
+
+The photos in `docs/screenshots/` that come from Wikimedia Commons keep their own licenses, listed under [Screenshot credits](#screenshot-credits).
