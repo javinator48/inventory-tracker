@@ -211,12 +211,23 @@ export function InventoryApp() {
             </p>
           )}
         </div>
-        <button
-          onClick={() => setAdding(true)}
-          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm hover:brightness-110"
-        >
-          <Plus size={18} /> Add item
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setEditingWorkTime(true)}
+            className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-full bg-surface-2 text-sm font-medium hover:bg-border sm:w-auto sm:px-4"
+            aria-label="Work time"
+            title="Work time"
+          >
+            <Clock size={18} className="text-accent" />
+            <span className="hidden sm:inline">Work time</span>
+          </button>
+          <button
+            onClick={() => setAdding(true)}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm hover:brightness-110"
+          >
+            <Plus size={18} /> Add item
+          </button>
+        </div>
       </header>
       <div className="flex gap-2 pb-3">
         <button
@@ -239,15 +250,6 @@ export function InventoryApp() {
         >
           <Ruler size={16} className="text-accent" />
           <span className="hidden sm:inline">Sizes</span>
-        </button>
-        <button
-          onClick={() => setEditingWorkTime(true)}
-          className="flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface-2 text-sm font-medium hover:bg-border sm:w-auto sm:px-4"
-          aria-label="Work time"
-          title="Work time"
-        >
-          <Clock size={16} className="text-accent" />
-          <span className="hidden sm:inline">Work time</span>
         </button>
       </div>
 
