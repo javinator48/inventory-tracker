@@ -1,8 +1,8 @@
 "use client";
 
-import { Heart, Package, Plus, Ruler, Search, Shirt } from "lucide-react";
+import { ArrowUpDown, Clock, Heart, Package, Plus, Ruler, Search, Shirt } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { ItemStatus, ItemWithImages } from "@/db/schema";
+import type { ItemStatus, ItemWithImages, JoyLevel } from "@/db/schema";
 import { api, money } from "@/lib/client";
 import type { InventoryStats } from "@/lib/items";
 import { AddItemSheet } from "./add-item-sheet";
@@ -11,10 +11,11 @@ import { ChatDock } from "./chat-dock";
 import { ItemDetailSheet } from "./item-detail-sheet";
 import { MeasurementsSheet } from "./measurements-sheet";
 import { buildTaxonomy } from "./item-form";
-import { daysUntil, waitLabel } from "./mindful";
+import { daysUntil, JOY_OPTIONS, waitLabel } from "./mindful";
 import { OutfitSheet } from "./outfit-sheet";
 import { StatsView } from "./stats-view";
 import { cn, StatusBadge } from "./ui";
+import { TimeWorked, WorkTimeProvider, WorkTimeSheet } from "./work-time";
 
 type Tab = ItemStatus | "stats";
 
@@ -30,6 +31,62 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "stats", label: "Stats" },
 ];
 
+const SORTS = [
+  { id: "updated", label: "Recently updated" },
+  { id: "newest", label: "Newest added" },
+  { id: "oldest", label: "Oldest added" },
+  { id: "price_desc", label: "Price: high to low" },
+  { id: "price_asc", label: "Price: low to high" },
+  { id: "name", label: "Name A–Z" },
+] as const;
+type SortId = (typeof SORTS)[number]["id"];
+const SORT_KEY = "inventory-sort";
+
+/**
+ * The price a card shows for one unit: sold price, asking price, or what was paid, depending on the
+ * tab. Owned items without a paid price fall back to their estimated value or MSRP.
+ */
+function cardPrice(item: ItemWithImages) {
+  return item.status === "sold"
+    ? item.soldPrice
+    : item.status === "for_sale"
+      ? (item.askingPrice ?? item.estimatedValue ?? item.msrp)
+      : item.status === "let_go"
+        ? item.purchasePrice
+        : item.status === "owned"
+          ? (item.purchasePrice ?? item.estimatedValue ?? item.msrp)
+          : (item.estimatedValue ?? item.msrp ?? item.purchasePrice);
+}
+
+/** True when an owned item's card shows an estimate because what was paid isn't recorded. */
+const showsEstimate = (item: ItemWithImages) =>
+  item.status === "owned" && item.purchasePrice == null && (item.estimatedValue ?? item.msrp) != null;
+
+const cardTotal = (item: ItemWithImages) => {
+  const p = cardPrice(item);
+  return p == null ? null : p * item.quantity;
+};
+
+function sortItems(list: ItemWithImages[], sort: SortId) {
+  if (sort === "updated") return list; // The API already returns them most recently updated first.
+  const byCreated = (a: ItemWithImages, b: ItemWithImages) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id;
+  const sorted = [...list];
+  if (sort === "newest") sorted.sort((a, b) => byCreated(b, a));
+  else if (sort === "oldest") sorted.sort(byCreated);
+  else if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  else {
+    const dir = sort === "price_desc" ? -1 : 1;
+    sorted.sort((a, b) => {
+      const pa = cardTotal(a);
+      const pb = cardTotal(b);
+      // Items without a price go last either way.
+      if (pa == null || pb == null) return pa == null ? (pb == null ? 0 : 1) : -1;
+      return (pa - pb) * dir;
+    });
+  }
+  return sorted;
+}
+
 export function InventoryApp() {
   const [tab, setTab] = useState<Tab>("owned");
   const [items, setItems] = useState<ItemWithImages[] | null>(null);
@@ -38,18 +95,34 @@ export function InventoryApp() {
   const [category, setCategory] = useState("");
   /** Within the chosen category: a subcategory name, OTHER for items without one, or "" for all. */
   const [subcategory, setSubcategory] = useState("");
+  /** A joy rating, "unrated" for items without one, or "" for all. */
+  const [joy, setJoy] = useState<JoyLevel | "unrated" | "">("");
+  const [sort, setSort] = useState<SortId>("updated");
   const [adding, setAdding] = useState(false);
   const [checkingPurchase, setCheckingPurchase] = useState(false);
   const [tryingOn, setTryingOn] = useState(false);
   const [editingSizes, setEditingSizes] = useState(false);
+  const [editingWorkTime, setEditingWorkTime] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   /** Back from eBay's sign-in page (/api/ebay/callback): which item to reopen, and how it went. */
   const [ebayReturn, setEbayReturn] = useState<{ itemId: number | null; result: string } | null>(null);
 
+  // The sort choice is remembered on this device; it's restored when the items load.
+  const chooseSort = (next: SortId) => {
+    setSort(next);
+    try {
+      localStorage.setItem(SORT_KEY, next);
+    } catch {}
+  };
+
   useEffect(() => {
     Promise.all([api<ItemWithImages[]>("/api/items"), api<InventoryStats>("/api/stats")])
       .then(([all, s]) => {
+        try {
+          const saved = localStorage.getItem(SORT_KEY);
+          if (saved && SORTS.some((o) => o.id === saved)) setSort(saved as SortId);
+        } catch {}
         setItems(all);
         setStats(s);
         const params = new URLSearchParams(window.location.search);
@@ -96,15 +169,17 @@ export function InventoryApp() {
   const visible = useMemo(() => {
     // Every word must appear somewhere, so "seiko green" finds the Seiko Presage "Mojito" (Green).
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return inCategory.filter((i) => {
+    const matches = inCategory.filter((i) => {
       if (activeSubcategory && (i.subcategory?.trim() || OTHER) !== activeSubcategory) return false;
+      if (joy && (i.joy ?? "unrated") !== joy) return false;
       const text = [i.name, i.brand, i.model, i.category, i.subcategory, i.description, i.location, i.notes, i.upc]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [inCategory, query, activeSubcategory]);
+    return sortItems(matches, sort);
+  }, [inCategory, query, activeSubcategory, joy, sort]);
 
   const counts = useMemo(() => {
     const c = { owned: 0, for_sale: 0, sold: 0, considering: 0, let_go: 0 };
@@ -123,6 +198,7 @@ export function InventoryApp() {
   };
 
   return (
+    <WorkTimeProvider>
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 pb-32 pt-[max(1rem,env(safe-area-inset-top))]">
       <header className="flex items-end justify-between gap-4 pb-4">
         <div>
@@ -163,6 +239,15 @@ export function InventoryApp() {
         >
           <Ruler size={16} className="text-accent" />
           <span className="hidden sm:inline">Sizes</span>
+        </button>
+        <button
+          onClick={() => setEditingWorkTime(true)}
+          className="flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface-2 text-sm font-medium hover:bg-border sm:w-auto sm:px-4"
+          aria-label="Work time"
+          title="Work time"
+        >
+          <Clock size={16} className="text-accent" />
+          <span className="hidden sm:inline">Work time</span>
         </button>
       </div>
 
@@ -218,7 +303,7 @@ export function InventoryApp() {
                   setCategory(e.target.value);
                   setSubcategory("");
                 }}
-                className="w-32 shrink-0 rounded-xl border border-border bg-surface px-2 text-sm sm:w-44"
+                className="w-28 shrink-0 rounded-xl border border-border bg-surface px-2 text-sm sm:w-44"
                 aria-label="Filter by category"
               >
                 <option value="">All categories</option>
@@ -227,6 +312,20 @@ export function InventoryApp() {
                 ))}
               </select>
             )}
+            <select
+              value={joy}
+              onChange={(e) => setJoy(e.target.value as JoyLevel | "unrated" | "")}
+              className="w-24 shrink-0 rounded-xl border border-border bg-surface px-2 text-sm sm:w-36"
+              aria-label="Filter by joy"
+            >
+              <option value="">Any joy</option>
+              {JOY_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+              <option value="unrated">Not rated</option>
+            </select>
           </div>
 
           {subcategoryChips.length > 0 && (
@@ -260,17 +359,40 @@ export function InventoryApp() {
           ) : visible.length === 0 ? (
             <EmptyState
               tab={tab}
-              filtered={Boolean(query || category || activeSubcategory)}
+              filtered={Boolean(query || category || activeSubcategory || joy)}
               onAdd={() => (tab === "considering" ? setCheckingPurchase(true) : setAdding(true))}
             />
           ) : (
-            <ul className="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 lg:grid-cols-4">
+            <>
+            <div className="flex items-center justify-between gap-2 pt-3">
+              <p className="tabular text-xs text-muted">
+                {visible.length} {visible.length === 1 ? "item" : "items"}
+              </p>
+              <label className="relative flex items-center gap-1.5 text-sm text-muted">
+                <ArrowUpDown size={14} className="pointer-events-none" />
+                <span className="sr-only">Sort by</span>
+                <select
+                  value={sort}
+                  onChange={(e) => chooseSort(e.target.value as SortId)}
+                  className="rounded-lg bg-transparent py-1 pr-1 text-sm font-medium text-foreground outline-none"
+                  aria-label="Sort items"
+                >
+                  {SORTS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <ul className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3 lg:grid-cols-4">
               {visible.map((item) => (
                 <li key={item.id} className="min-w-0">
                   <ItemCard item={item} onClick={() => setSelectedId(item.id)} />
                 </li>
               ))}
             </ul>
+            </>
           )}
         </>
       )}
@@ -290,6 +412,7 @@ export function InventoryApp() {
         />
       )}
       {editingSizes && <MeasurementsSheet onClose={() => setEditingSizes(false)} />}
+      {editingWorkTime && <WorkTimeSheet onClose={() => setEditingWorkTime(false)} />}
       {adding && (
       <AddItemSheet
         onClose={() => setAdding(false)}
@@ -319,19 +442,13 @@ export function InventoryApp() {
       />
       <ChatDock onItemSaved={upsert} />
     </div>
+    </WorkTimeProvider>
   );
 }
 
 function ItemCard({ item, onClick }: { item: ItemWithImages; onClick: () => void }) {
   const cover = item.images.find((i) => i.isPrimary) ?? item.images[0];
-  const price =
-    item.status === "sold"
-      ? item.soldPrice
-      : item.status === "for_sale"
-        ? (item.askingPrice ?? item.estimatedValue ?? item.msrp)
-        : item.status === "let_go"
-          ? item.purchasePrice
-          : (item.estimatedValue ?? item.msrp ?? item.purchasePrice);
+  const price = cardPrice(item);
   return (
     <button onClick={onClick} className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-surface text-left shadow-sm transition-shadow hover:shadow-md">
       <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-surface-2">
@@ -355,10 +472,17 @@ function ItemCard({ item, onClick }: { item: ItemWithImages; onClick: () => void
         <div className="flex items-center justify-between gap-2">
           <span className="tabular text-sm font-semibold">
             {money(price == null ? null : price * item.quantity, { whole: true })}
+            {showsEstimate(item) && (
+              <span className="font-normal text-muted" title="Estimated value; what you paid isn't recorded">
+                {" "}
+                est.
+              </span>
+            )}
             {item.quantity > 1 && <span className="font-normal text-muted"> · ×{item.quantity}</span>}
           </span>
           {item.status !== "owned" && item.status !== "considering" && <StatusBadge status={item.status} />}
         </div>
+        <TimeWorked price={price == null ? null : price * item.quantity} />
         {item.status === "let_go" ? (
           <p className="truncate text-xs text-muted">
             {[item.letGoMethod, item.letGoDate && new Date(`${item.letGoDate}T00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" })]

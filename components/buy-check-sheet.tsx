@@ -11,6 +11,7 @@ import { BarcodeScanner } from "./barcode-scanner";
 import { dateInDays, VerdictView, WAIT_OPTIONS } from "./mindful";
 import { SizeCard } from "./size-advice";
 import { Button, cn, ErrorNote, Field, Input, Sheet, Spinner } from "./ui";
+import { TimeWorked } from "./work-time";
 
 type Step = "ask" | "scan" | "checking" | "result";
 type Candidate = { name: string; brand?: string | null; model?: string | null; category?: string | null; description?: string | null; msrp?: number | null };
@@ -243,6 +244,7 @@ export function BuyCheckSheet({
             </Field>
             <Field label="Price (optional)">
               <Input type="number" inputMode="decimal" min={0} step="0.01" placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} />
+              <TimeWorked price={priceValue} suffix=" of work to pay for this" />
             </Field>
             <Field label="Product link (optional)">
               <Input

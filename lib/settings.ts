@@ -4,6 +4,7 @@ import { settings } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { hasAnyMeasurement, type Measurements, measurementsSchema } from "@/lib/measurements";
 import { deleteImage, readImage } from "@/lib/storage";
+import { type WorkTime, workTimeSchema } from "@/lib/work-time";
 
 export async function getSetting(key: string) {
   const db = await getDb();
@@ -55,4 +56,22 @@ export async function getMeasurements(): Promise<Measurements | null> {
 /** Saves (or with null, forgets) the user's measurements. */
 export async function setMeasurements(m: Measurements | null) {
   await setSetting(MEASUREMENTS, m && hasAnyMeasurement(m) ? JSON.stringify(m) : null);
+}
+
+const WORK_TIME = "work_time";
+
+/** The user's income settings for showing prices as time worked, or null if not set. */
+export async function getWorkTime(): Promise<WorkTime | null> {
+  const raw = await getSetting(WORK_TIME);
+  if (!raw) return null;
+  try {
+    return workTimeSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Saves (or with null, forgets) the time-worked settings. */
+export async function setWorkTime(w: WorkTime | null) {
+  await setSetting(WORK_TIME, w ? JSON.stringify(w) : null);
 }

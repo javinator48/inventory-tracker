@@ -10,6 +10,7 @@ import { JoyJournal } from "./joy-journal";
 import { ListingSheet } from "./listing-sheet";
 import { daysUntil, JoyPicker, VerdictView, waitLabel } from "./mindful";
 import { Button, cn, ErrorNote, Field, Input, Sheet, Spinner, StatusBadge, Textarea } from "./ui";
+import { TimeWorked } from "./work-time";
 
 type Mode = "view" | "edit" | "list" | "sell" | "bought" | "letGo";
 
@@ -735,6 +736,7 @@ export function ItemDetailSheet({
                   <Stat
                     label="Sold for"
                     value={money(item.soldPrice == null ? null : item.soldPrice * item.quantity)}
+                    work={item.soldPrice == null ? null : item.soldPrice * item.quantity}
                     sub={item.quantity > 1 ? `${item.quantity} × ${money(item.soldPrice)}` : undefined}
                   />
                   <Stat
@@ -748,6 +750,7 @@ export function ItemDetailSheet({
                   <Stat
                     label={item.status === "considering" ? "Price" : item.estimatedValue != null ? "Estimated value" : "Value (from MSRP/cost)"}
                     value={money(value == null ? null : value * item.quantity)}
+                    work={value == null ? null : value * item.quantity}
                     sub={item.quantity > 1 ? `${item.quantity} × ${money(value)}` : undefined}
                   />
                   {item.status === "considering" ? (
@@ -756,6 +759,7 @@ export function ItemDetailSheet({
                     <Stat
                       label="Asking"
                       value={money(item.askingPrice == null ? null : item.askingPrice * item.quantity)}
+                      work={item.askingPrice == null ? null : item.askingPrice * item.quantity}
                       sub={item.quantity > 1 ? `${item.quantity} × ${money(item.askingPrice)}` : undefined}
                     />
                   ) : (
@@ -771,6 +775,7 @@ export function ItemDetailSheet({
                 <Stat
                   label={item.quantity > 1 ? "Paid (each)" : "Paid"}
                   value={money(item.purchasePrice)}
+                  work={item.purchasePrice}
                   sub={item.purchaseDate ?? undefined}
                 />
               )}
@@ -883,12 +888,26 @@ export function ItemDetailSheet({
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" | "bad" }) {
+function Stat({
+  label,
+  value,
+  sub,
+  tone,
+  work,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "good" | "bad";
+  /** A price to also show as time worked, when that's turned on. */
+  work?: number | null;
+}) {
   return (
     <div className="rounded-2xl bg-surface-2 px-3 py-2.5">
       <p className="text-xs text-muted">{label}</p>
       <p className={cn("tabular text-lg font-semibold", tone === "good" && "text-good", tone === "bad" && "text-bad")}>{value}</p>
       {sub && <p className="text-xs text-muted">{sub}</p>}
+      <TimeWorked price={work} className="mt-0.5" />
     </div>
   );
 }
