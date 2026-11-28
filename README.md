@@ -15,7 +15,10 @@ A self-hosted web app for keeping track of everything you own, what you're selli
 
 ## Features
 
-- **Owned, For sale, Sold and Wishlist tabs**, with search and a category filter. Pick a category to filter deeper by subcategory, e.g. Collectibles → Watches or Fountain pens. Move an item from Owned to For sale to Sold, recording its asking price and then its sale price, date and platform. Sell some units of an item and keep the rest.
+- **Owned, For sale, Sold, Wishlist and Let go tabs**, with search, a category filter and a joy filter, sorted by recently updated, date added, price or name. Pick a category to filter deeper by subcategory, e.g. Collectibles → Watches or Fountain pens. Move an item from Owned to For sale to Sold, recording its asking price and then its sale price, date and platform. Sell some units of an item and keep the rest.
+- **What you paid, at a glance:** cards on the Owned tab show what you paid. Items without a purchase price show their estimated value, marked "est.".
+- **Work time:** see every price as the years, workdays, hours and minutes of work it costs you, from your yearly income and hours. Count from your pay before tax, or from take-home pay with a tax rate you type in or one Claude estimates for where you live. See the [example below](#work-time-an-example).
+- **Let go:** when you donate, give away or throw something out, log how and why, and what you learned. "Before you buy" reads the log to flag repeat mistakes.
 - **Before you buy:** check a possible purchase against everything you own, using ideas from Marie Kondo's KonMari method. See the [example below](#before-you-buy-an-example).
 - **Try it on:** add photos or names of clothes you're thinking of buying. Claude pairs them with clothes you own, points out near-duplicates, and (with a Gemini API key) shows an image of you wearing each outfit, made from a saved photo of you. The chat assistant does the same when you attach photos.
 - **My sizes:** save your body measurements once (in or cm). When you check clothes or shoes in **Before you buy** (paste the product link) or ask the assistant, Claude reads the seller's size chart and picks the size that fits you, with your measurements next to the chart's. Measurements stay in your database and are only sent to Claude for a size check.
@@ -89,6 +92,21 @@ The try-on for the *Field jacket layer-up* outfit (the new jacket and boots with
 
 The person in the photo is **fictional**: they were generated with Gemini for this example, so no real person's likeness is used. The boots and the sample wardrobe's product photos were generated with Gemini too. In the app, you use a photo of yourself. It's stored locally and only sent to Gemini when you ask to see an outfit on you.
 
+## Work time: an example
+
+Open ⏱ **Work time** next to **Add item**, enter your yearly income and hours, and every price also shows how long you'd work to pay for it. A "year" is a full year of your work and a "day" is one workday (a fifth of your hours per week), so a price equal to your yearly pay reads **1y**.
+
+In this example, the income is $62,400 a year at 40 hours a week, counted as take-home pay in Los Angeles. Claude looked up the 2026 federal, California and payroll taxes, which come to 20.4%, leaving $23.88 an hour. The automatic pilot watch that cost $1,150 took **6 days and 9 minutes** of work, and a $6,995 Leica Q3 would take **36 days, 4 hours and 55 minutes**:
+
+<p align="center">
+  <img src="docs/screenshots/mobile-time-worked.png" width="24%" alt="Owned items sorted by price, high to low, each showing what was paid and the time worked to pay for it" />
+  <img src="docs/screenshots/mobile-item-time.png" width="24%" alt="Item details: the estimated value and price paid, each with its time worked" />
+  <img src="docs/screenshots/mobile-work-time.png" width="24%" alt="Work time settings: take-home pay, with a 2026 tax estimate for Los Angeles broken down into federal, state and payroll taxes" />
+  <img src="docs/screenshots/mobile-before-you-buy-time.png" width="24%" alt="Before you buy: a $6,995 camera is 36 days, 4 hours and 55 minutes of work" />
+</p>
+
+The tax estimate assumes wages are your only income, the standard deduction and no pre-tax contributions; type your own rate if your pay stub says otherwise. Your income stays in your database, and it's only sent to Claude when you tap **Estimate taxes for my location**.
+
 ## Tech stack
 
 - [Next.js 16](https://nextjs.org/) (App Router), React 19, TypeScript, Tailwind CSS v4
@@ -158,7 +176,7 @@ Set `APP_PASSWORD` before the app is reachable from anywhere other than this com
 
 ## How values are calculated
 
-Each item counts at its **estimated value**, falling back to its **MSRP** and then its **purchase price**, multiplied by quantity. Gains and profits only include items that have a purchase price.
+Each item counts at its **estimated value**, falling back to its **MSRP** and then its **purchase price**, multiplied by quantity. Gains and profits only include items that have a purchase price. Cards on the Owned tab show the **purchase price** instead, falling back to the estimate when it's missing.
 
 ## Project layout
 
@@ -175,11 +193,12 @@ Each item counts at its **estimated value**, falling back to its **MSRP** and th
 | `lib/ai/outfits.ts`, `lib/ai/gemini.ts` | Outfit pairings (Claude), and try-on images and AI studio photos (Gemini) |
 | `lib/images.ts` | Checks that suggested image URLs actually load |
 | `lib/cutout.ts` | "Remove background": local cutout onto a plain backdrop |
+| `lib/work-time.ts`, `lib/ai/taxes.ts` | Work time: prices as time worked, and the take-home tax estimate (Claude with web search) |
 | `proxy.ts` | The optional password gate |
 
 ## Screenshot credits
 
-The screenshots use sample data. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
+The screenshots use sample data; the Work time ones use the demo data in `demo/`. In the try-on example, the person, the boots and the wardrobe photos were generated with Gemini. The other product photos come from Wikimedia Commons:
 
 | Item | Photo | License |
 |---|---|---|
@@ -192,6 +211,10 @@ The screenshots use sample data. In the try-on example, the person, the boots an
 | iPad Air | [メイド理世](https://commons.wikimedia.org/wiki/File:About_iPad_Air_11-inch_(M2).jpg) | CC BY-SA 4.0 |
 | LEGO Millennium Falcon | [Cappo80](https://commons.wikimedia.org/wiki/File:Millennium_falcon_lego.jpg) | Public domain |
 | Road bike | [Roy Egloff](https://commons.wikimedia.org/wiki/File:CH.ZH.Affoltern-am-Albis_2024-03-30_road-bike-racing.jpg) | CC BY-SA 4.0 |
+| Automatic pilot watch (Work time example) | [Stefan Bellini](https://commons.wikimedia.org/wiki/File:Fortis_Flieger_GMT_(edited).jpg) | CC0 |
+| City bike (Work time example) | [Shams948](https://commons.wikimedia.org/wiki/File:Bicycle_02.jpg) | CC0 |
+| Espresso machine (Work time example) | [Lesekreis](https://commons.wikimedia.org/wiki/File:Espressso_machine_2014.JPG) | CC0 |
+| 15.6" laptop (Work time example) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:15.6%22_%D0%9D%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA_HP_Laptop_15s-eq1319ur_%D1%87%D1%91%D1%80%D0%BD%D1%8B%D0%B9.jpg) | CC0 |
 | Olive field jacket (try-on example) | [Anonymous](https://commons.wikimedia.org/wiki/File:(US)_JACKET,_FIELD,_M-1943_(STOCK_NO_55-J-190-55-J-192-98),_2002.1743.jpg) | CC0 |
 
 Product names and trademarks belong to their owners.
